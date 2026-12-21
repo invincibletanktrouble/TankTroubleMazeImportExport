@@ -4,7 +4,7 @@
   if (window.__TT_MAZE_IMPORT_EXPORT_LOADED__) return;
   window.__TT_MAZE_IMPORT_EXPORT_LOADED__ = true;
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const REPO_URL = 'https://github.com/invincibletanktrouble/TankTroubleMazeImportExport';
   const LIBRARY_KEY = 'tt_custom_maze_vault_v1';
   const LANG_KEY = 'tt_maze_lang_v1';
@@ -23,6 +23,7 @@
   const WALL_COLOUR_BRIGHTNESS = 0.8;
   const THUMBNAIL_MARGIN = 0.25;
   const MAX_NAME_LENGTH = 24;
+  const PREMIUM_MAX_SLOTS = 20;
 
   const I18N = {
     en: {
@@ -160,6 +161,7 @@
   const state = {
     lang: getSavedLang(),
     playerId: null,
+    slotLimit: null,
     ajaxHeaders: { 'Content-Type': 'application/json' },
     gameMazes: [],
     activeTab: 'game',
@@ -188,6 +190,31 @@
     if (state.modalOpen) renderBody();
   }
 
+  function setActivePlayerId(newId) {
+    const id = newId ? String(newId) : null;
+    if (id && id !== state.playerId) {
+      state.playerId = id;
+      state.slotLimit = null;
+    }
+  }
+
+  function detectSlotLimit() {
+    const txt = document.body ? document.body.innerText || '' : '';
+    if (/premium membership is required to make more/i.test(txt)) {
+      state.slotLimit = state.gameMazes.length || 3;
+    } else if (state.gameMazes.length >= PREMIUM_MAX_SLOTS) {
+      state.slotLimit = PREMIUM_MAX_SLOTS;
+    } else if (state.slotLimit !== null && state.gameMazes.length > state.slotLimit) {
+      state.slotLimit = null;
+    }
+  }
+
+  function hasFreeSlot() {
+    detectSlotLimit();
+    const limit = state.slotLimit ?? PREMIUM_MAX_SLOTS;
+    return state.gameMazes.length < limit;
+  }
+
   document.addEventListener('pointerdown', (e) => {
     const target = e.target;
     if (!target || !(target instanceof Element)) return;
@@ -197,6 +224,12 @@
   }, true);
 
   // --- Hook window.fetch to detect Maze Creator calls & playerId ---
+  const PLAYER_ID_METHODS = new Set([
+    'tanktrouble.customMaze.getMazes',
+    'tanktrouble.customMaze.saveMaze',
+    'tanktrouble.customMaze.deleteMaze',
+  ]);
+
   const origFetch = window.fetch;
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -205,23 +238,19 @@
     if (url.includes('/ajax/') && init && typeof init.body === 'string') {
       try {
         reqJson = JSON.parse(init.body);
-        if (init.headers) {
-          if (init.headers instanceof Headers) {
-            const h = {};
-            init.headers.forEach((v, k) => { h[k] = v; });
-            state.ajaxHeaders = h;
-          } else if (typeof init.headers === 'object') {
-            state.ajaxHeaders = { ...init.headers };
+        if (reqJson && PLAYER_ID_METHODS.has(reqJson.method)) {
+          if (init.headers) {
+            if (init.headers instanceof Headers) {
+              const h = {};
+              init.headers.forEach((v, k) => { h[k] = v; });
+              state.ajaxHeaders = h;
+            } else if (typeof init.headers === 'object') {
+              state.ajaxHeaders = { ...init.headers };
+            }
           }
-        }
-        if (
-          reqJson &&
-          typeof reqJson.method === 'string' &&
-          reqJson.method.startsWith('tanktrouble.customMaze.') &&
-          Array.isArray(reqJson.params) &&
-          reqJson.params[0]
-        ) {
-          state.playerId = String(reqJson.params[0]);
+          if (Array.isArray(reqJson.params) && reqJson.params[0]) {
+            setActivePlayerId(reqJson.params[0]);
+          }
         }
       } catch (_) {}
     }
@@ -244,16 +273,15 @@
           updateStaticLabels();
           if (state.modalOpen) renderBody();
         }
-        setTimeout(syncVisibility, 120);
-        setTimeout(syncVisibility, 400);
+        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 150);
+        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 450);
       }).catch(() => {});
     }
 
     return res;
   };
-  // --- Official TankTrouble Sprite Loader (Zero-404 Passive Capture) ---
 
-  
+  // --- Official TankTrouble Sprite Loader (Zero-404 Passive Capture) ---
   const spriteBank = {
     tank: null,
     crate: null,
@@ -395,7 +423,10 @@
       state.barVisible = open;
       barEl.style.display = open ? 'flex' : 'none';
       updateStaticLabels();
-      if (open) ensureSpritesLoaded();
+      if (open) {
+        ensureSpritesLoaded();
+        setTimeout(detectSlotLimit, 300);
+      }
       if (!open && state.modalOpen) closeModal();
     }
   }
@@ -539,17 +570,17 @@
   }
 
   function detectPlayerId() {
-    if (state.playerId) return state.playerId;
     try {
       if (window.Users && typeof window.Users.getAuthenticatedPlayerIds === 'function') {
-        const ids = window.Users.getAuthenticatedPlayerIds();
-        if (Array.isArray(ids) && ids.length) {
-          state.playerId = String(ids[0]);
+        const ids = window.Users.getAuthenticatedPlayerIds().map(String);
+        if (ids.length) {
+          if (state.playerId && ids.includes(state.playerId)) return state.playerId;
+          setActivePlayerId(ids[0]);
           return state.playerId;
         }
       }
     } catch (_) {}
-    return null;
+    return state.playerId || null;
   }
 
   // --- API Calls ---
@@ -581,6 +612,7 @@
     try {
       const data = await rpcCall('tanktrouble.customMaze.getMazes', [pid]);
       state.gameMazes = Array.isArray(data?.mazes) ? data.mazes : [];
+      detectSlotLimit();
       updateStaticLabels();
       if (!silent) toast(t('toastRefreshed', state.gameMazes.length));
       if (state.modalOpen) renderBody();
@@ -595,9 +627,20 @@
     const pid = detectPlayerId();
     if (!pid) throw new Error(t('errNoPlayerId'));
     const cleanName = (name || 'Maze').slice(0, MAX_NAME_LENGTH);
-    const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, mazeId, cleanName, data]);
-    await refreshGameMazes(true);
-    return out;
+    try {
+      const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, mazeId, cleanName, data]);
+      if (mazeId === null && state.slotLimit !== null && state.gameMazes.length + 1 > state.slotLimit) {
+        state.slotLimit = null;
+      }
+      await refreshGameMazes(true);
+      return out;
+    } catch (e) {
+      if (mazeId === null && /premium|limit|max|more/i.test(e.message || '')) {
+        state.slotLimit = state.gameMazes.length || 3;
+        if (state.modalOpen) renderBody();
+      }
+      throw e;
+    }
   }
 
   // --- Exact TankTrouble Thumbnail Renderer (Pixel-for-Pixel Match) ---
@@ -648,7 +691,6 @@
       const centreY = type === 'tank' ? 0.56 : 0.5;
       ctx.drawImage(img, -w / 2, -h * centreY, w, h);
     } else if (type === 'tank') {
-      // Blueprint-blue fallback if sprite is still loading
       ctx.fillStyle = '#2563eb';
       ctx.fillRect(-0.22, -0.18, 0.44, 0.36);
       ctx.fillStyle = '#93c5fd';
@@ -963,6 +1005,7 @@
     state.modalOpen = true;
     backdropEl.style.display = 'flex';
     ensureSpritesLoaded();
+    detectSlotLimit();
     updateStaticLabels();
     renderBody();
   }
@@ -1166,16 +1209,20 @@
     const select = document.createElement('select');
     select.className = 'tt-m-select';
     select.style.maxWidth = '230px';
+
+    const canAppend = hasFreeSlot();
+    const newOpt = document.createElement('option');
+    newOpt.value = '__NEW__';
+    newOpt.textContent = t('addAsNew');
+
+    if (canAppend) select.appendChild(newOpt);
     for (const m of state.gameMazes) {
       const opt = document.createElement('option');
       opt.value = String(m.mazeId);
       opt.textContent = `${m.name || t('unnamed')} (#${m.mazeId})`;
       select.appendChild(opt);
     }
-    const newOpt = document.createElement('option');
-    newOpt.value = '__NEW__';
-    newOpt.textContent = t('addAsNew');
-    select.appendChild(newOpt);
+    if (!canAppend) select.appendChild(newOpt);
     slotWrap.append(lbl, select);
 
     const backupRow = document.createElement('div');
@@ -1308,16 +1355,21 @@
 
     const targetSelect = document.createElement('select');
     targetSelect.className = 'tt-m-select';
+
+    const canAppend = hasFreeSlot();
+    const newOpt = document.createElement('option');
+    newOpt.value = '__NEW__';
+    newOpt.textContent = t('addAsNew');
+
+    if (canAppend) targetSelect.appendChild(newOpt);
     for (const m of state.gameMazes) {
       const opt = document.createElement('option');
       opt.value = String(m.mazeId);
       opt.textContent = t('replaceOption', m.name || t('unnamed'), m.mazeId);
       targetSelect.appendChild(opt);
     }
-    const newOpt = document.createElement('option');
-    newOpt.value = '__NEW__';
-    newOpt.textContent = t('addAsNew');
-    targetSelect.appendChild(newOpt);
+    if (!canAppend) targetSelect.appendChild(newOpt);
+
     const libOpt = document.createElement('option');
     libOpt.value = '__LIB__';
     libOpt.textContent = t('saveLibOnly');
