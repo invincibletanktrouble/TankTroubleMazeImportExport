@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "TankTrouble Maze Import/Export",
+  "version": "1.0.0",
+  "description": "Export, import, share codes, and manage an unlimited local library for TankTrouble Maze Creator (EN / 中文).",
+  "author": "Invincible",
+  "homepage_url": "https://github.com/invincibletanktrouble/TankTroubleMazeImportExport",
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "TankTrouble Maze Import/Export",
+    "default_icon": {
+      "16": "icon.png",
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://tanktrouble.com/*",
+        "https://*.tanktrouble.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}
