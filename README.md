@@ -1,6 +1,8 @@
 # TankTrouble Maze Import/Export
 
 Browser extension (Chrome, Brave, Edge) to export, import, share codes, and keep an unlimited local library of custom mazes in TankTrouble's **Maze Creator** — with full **English** and **中文** support.
+<img width="3420" height="2138" alt="image" src="https://github.com/user-attachments/assets/6a9cbcd8-112f-4e73-8eec-b1a7f0111166" />
+<img width="3420" height="2138" alt="image" src="https://github.com/user-attachments/assets/f9ec288f-8e4a-4534-8a27-5a8ad169b840" />
 
 ## Features
 - Appears cleanly only when **Maze Creator** is open
