@@ -4,9 +4,31 @@
   if (window.__TT_MAZE_IMPORT_EXPORT_LOADED__) return;
   window.__TT_MAZE_IMPORT_EXPORT_LOADED__ = true;
 
-  const VERSION = '1.2.1';
+  // Self-cleaning hook to capture TankTrouble's live MazeCreatorOverlay instance
+  let mazeCreatorOverlay = null;
+  try {
+    if (!Object.prototype.hasOwnProperty.call(Object.prototype, 'MazeCreatorOverlay')) {
+      Object.defineProperty(Object.prototype, 'MazeCreatorOverlay', {
+        configurable: true,
+        enumerable: false,
+        get() { return undefined; },
+        set(val) {
+          Object.defineProperty(this, 'MazeCreatorOverlay', {
+            value: val, writable: true, enumerable: true, configurable: true,
+          });
+          if (val && typeof val === 'object' && typeof val._loadMazes === 'function') {
+            mazeCreatorOverlay = val;
+            try { delete Object.prototype.MazeCreatorOverlay; } catch (_) {}
+          }
+        },
+      });
+    }
+  } catch (_) {}
+
+  const VERSION = '1.3.1';
   const REPO_URL = 'https://github.com/invincibletanktrouble/TankTroubleMazeImportExport';
   const LIBRARY_KEY = 'tt_custom_maze_vault_v1';
+  const GROUPS_KEY = 'tt_custom_maze_groups_v1';
   const LANG_KEY = 'tt_maze_lang_v1';
   const CODE_PREFIX = 'TTMAZE1:';
 
@@ -31,33 +53,72 @@
       barExport: 'Export Mazes',
       barImport: 'Import Maze',
       barLibrary: (n) => `My Library (${n})`,
+      barGroups: (n) => `Groups (${n})`,
       title: 'Maze Creator — Import / Export',
       refresh: 'Refresh',
       tabGame: 'In-Game Mazes',
       tabLibrary: 'My Library',
+      tabGroups: 'Map Groups',
       tabImport: 'Import Maze',
-      noGameMazes: 'No in-game mazes loaded yet. Click "Refresh".',
-      currentGameMazes: (n) => `${n} current in-game maze(s)`,
-      backupAll: 'Backup All to Library',
+      noGameMazes: 'No in-game mazes loaded yet. Click "Refresh" or load a Map Group.',
+      currentGameMazes: (n, max) =>
+        max ? `${n} / ${max} in-game maze(s)` : `${n} current in-game maze(s)`,
+      backupAll: 'Backup All',
+      saveAsGroup: 'Save as Group',
+      clearAllBtn: 'Clear All',
       unnamed: '(Unnamed)',
       sizeMeta: (dims, tanks, crates) =>
         `Size: ${dims} • ${tanks} Tank${tanks === 1 ? '' : 's'} • ${crates} Crate${crates === 1 ? '' : 's'}`,
       copyCode: 'Copy Code',
       downloadJson: 'Download .JSON',
       saveToLib: 'Save to Library',
-      replaceInGame: 'Replace in game:',
-      addAsNew: '+ Add as New Maze (if slot free)',
+      replaceInGame: 'Next target:',
+      slotOption: (num, name, id) => `Slot ${num}: ${name} (#${id})`,
+      addAsNew: '+ Add as New Maze (free slot)',
       exportAll: 'Export All',
       restoreFile: 'Restore File',
       libEmpty: 'Your library is empty. Save mazes from "In-Game Mazes" or add them via "Import Maze".',
       useInGame: 'Use in Game',
+      loadingBtn: 'Loading...',
+      loadedBtn: 'Loaded ✓',
       jsonShort: '.JSON',
       delete: 'Delete',
+      newGroupBtn: '+ New Group',
+      saveCurrentGroupBtn: 'Save Current In-Game',
+      clearInGameBtn: 'Clear In-Game (0 Maps)',
+      groupsEmpty: 'No Map Groups yet. Create presets like "2P Maps", "8P Maps", or an "Empty" group to swap all slots in 1 click!',
+      groupMapsCount: (n) => (n === 0 ? 'Empty (0 Maps)' : `${n} Map${n === 1 ? '' : 's'}`),
+      groupMoreBadge: (n) => `+${n} more`,
+      loadGroupBtn: 'Load Group',
+      editBtn: 'Edit',
+      createGroupTitle: 'Create Map Group',
+      editGroupTitle: 'Edit Map Group',
+      groupNamePlaceholder: 'Group name (e.g. 2P Maps, 8P Maps, Empty)',
+      groupSelectedCount: (n, max) => `Selected: ${n} map${n === 1 ? '' : 's'} (Slots: ${max})`,
+      groupEmptyHint: 'Add as many maps as you want (or 0 for an Empty group). When loading, you can pick any maps or load random ones.',
+      openGroupBtn: 'Open / Pick',
+      openShortBtn: 'Open',
+      randomGroupBtn: (n) => `Random ${n}`,
+      firstGroupBtn: (n) => `First ${n}`,
+      backGroupsBtn: '← Back',
+      loadSelectedBtn: (n) => `Load Selected (${n})`,
+      clearSelBtn: 'Clear',
+      useShortBtn: 'Use',
+      pickHint: (max) => `Click maps to pick up to ${max} for 1-click batch load, or click "Use" to load one:`,
+      toastRandomLoaded: (name, count) => `Loaded ${count} random map(s) from "${name}"!`,
+      toastSelectedLoaded: (name, count) => `Loaded ${count} selected map(s) from "${name}"!`,
+      groupNoLibMaps: 'No maps in My Library yet. You can still save an Empty (0-map) group.',
+      saveGroupBtn: 'Save Group',
+      cancelBtn: 'Cancel',
+      groupLimitWarn: (max) => `Limit reached: your account supports up to ${max} in-game map(s).`,
+      progressBackup: 'Backing up...',
+      progressLoading: (i, total) => `Loading ${i}/${total}...`,
+      progressClearing: (i, total) => `Clearing ${i}/${total}...`,
       chooseFile: 'Choose .JSON File',
       pasteHint: 'Or paste a TTMAZE1:... code / JSON below',
       placeholder: 'Paste TTMAZE1:... share code or JSON here...',
       namePlaceholder: 'Maze Name',
-      replaceOption: (name, id) => `Replace in game: ${name} (#${id})`,
+      replaceOption: (num, name, id) => `Replace Slot ${num}: ${name} (#${id})`,
       saveLibOnly: 'Save to My Library Only',
       readyPreview: (w, h, tanks, crates) =>
         `Ready to Import!\nSize: ${w}×${h} • ${tanks} Tank${tanks === 1 ? '' : 's'} • ${crates} Crate${crates === 1 ? '' : 's'}`,
@@ -68,6 +129,7 @@
       errInvalidGrid: 'Invalid maze tile grid.',
       errNoPlayerId: 'Player ID not detected. Please reopen Maze Creator.',
       errServer: 'Server error',
+      errGroupName: 'Please enter a group name.',
       toastRefreshed: (n) => `Refreshed ${n} maze(s)!`,
       toastRefreshFail: (m) => `Refresh failed: ${m}`,
       toastCopied: (name) => (name ? `Copied share code for "${name}"!` : 'Share code copied!'),
@@ -75,17 +137,35 @@
       toastSavedLib: (name) => `Saved "${name}" to My Library!`,
       toastAlreadyLib: (name) => `"${name}" is already in My Library.`,
       toastBackupAll: (n) => (n ? `Backed up ${n} new maze(s) to My Library!` : 'All current mazes are already in My Library.'),
-      toastLibExported: 'Library backup downloaded!',
-      toastNoMazeInFile: 'No mazes found in this file.',
-      toastRestored: (n) => `Added ${n} maze(s) to My Library!`,
+      toastLibExported: 'Library & Groups backup downloaded!',
+      toastNoMazeInFile: 'No mazes or groups found in this file.',
+      toastRestored: (m, g) =>
+        g ? `Restored ${m} new maze(s) & ${g} group(s)!` : `Added ${m} maze(s) to My Library!`,
       toastRestoreFail: (m) => `Restore failed: ${m}`,
-      toastLoadedInstant: (name) => `Loaded "${name}" into Maze Creator!`,
-      toastLoadedReopen: (name) => `Loaded "${name}"! Reopen Maze Creator to see it.`,
+      toastLoadedSlot: (name, slotNum, nextLabel) =>
+        nextLabel
+          ? `Loaded "${name}" into Slot ${slotNum}! Next: ${nextLabel}`
+          : `Loaded "${name}" into Slot ${slotNum}!`,
+      toastAddedNew: (name, nextLabel) =>
+        nextLabel
+          ? `Added "${name}" as a new maze! Next: ${nextLabel}`
+          : `Added "${name}" as a new maze!`,
       toastImportedInstant: (name) => `Imported "${name}" into Maze Creator!`,
       toastImportedReopen: (name) => `Imported "${name}"! Reopen Maze Creator to see it.`,
       toastFailed: (m) => `Failed: ${m}`,
       toastImportFail: (m) => `Import failed: ${m}`,
       toastDeleted: 'Deleted from My Library.',
+      toastGroupSaved: (name) => `Saved group "${name}"!`,
+      toastGroupDeleted: 'Map Group deleted.',
+      toastGroupLoaded: (name, count) =>
+        count === 0
+          ? `Loaded "${name}" — cleared all in-game mazes (backed up to Library)!`
+          : `Loaded group "${name}" (${count} map${count === 1 ? '' : 's'})!`,
+      toastGroupPartialLimit: (name, count) =>
+        `Loaded first ${count} map(s) from "${name}" (account slot limit reached).`,
+      toastClearedAll: 'Cleared all in-game mazes (backed up to My Library)!',
+      toastCurrentSavedGroup: (name, n) => `Saved ${n} in-game map(s) as group "${name}"!`,
+      toastNoGameToSave: 'No in-game mazes to save as a group.',
       promptCopy: 'Copy share code:',
     },
     zh: {
@@ -93,32 +173,71 @@
       barExport: '导出地图',
       barImport: '导入地图',
       barLibrary: (n) => `我的地图库 (${n})`,
+      barGroups: (n) => `地图组 (${n})`,
       title: '地图编辑器 — 导入 / 导出',
       refresh: '刷新',
       tabGame: '游戏内地图',
       tabLibrary: '我的地图库',
+      tabGroups: '地图组',
       tabImport: '导入地图',
-      noGameMazes: '暂未加载游戏内地图，请点击“刷新”。',
-      currentGameMazes: (n) => `当前游戏内共有 ${n} 张地图`,
-      backupAll: '全部备份到地图库',
+      noGameMazes: '暂未加载游戏内地图，请点击“刷新”或载入一个地图组。',
+      currentGameMazes: (n, max) =>
+        max ? `当前游戏内地图：${n} / ${max}` : `当前游戏内共有 ${n} 张地图`,
+      backupAll: '全部备份',
+      saveAsGroup: '存为地图组',
+      clearAllBtn: '清空全部',
       unnamed: '（未命名）',
       sizeMeta: (dims, tanks, crates) => `尺寸: ${dims} • ${tanks} 坦克 • ${crates} 武器箱`,
       copyCode: '复制代码',
       downloadJson: '下载 .JSON',
       saveToLib: '存入地图库',
-      replaceInGame: '替换游戏内槽位：',
-      addAsNew: '+ 新建地图（需有空位）',
+      replaceInGame: '目标槽位：',
+      slotOption: (num, name, id) => `槽位 ${num}: ${name} (#${id})`,
+      addAsNew: '+ 新建地图（空位）',
       exportAll: '导出全部',
       restoreFile: '导入备份',
       libEmpty: '地图库为空。请从“游戏内地图”保存，或通过“导入地图”添加。',
       useInGame: '载入到游戏',
+      loadingBtn: '载入中...',
+      loadedBtn: '已载入 ✓',
       jsonShort: '.JSON',
       delete: '删除',
+      newGroupBtn: '+ 新建地图组',
+      saveCurrentGroupBtn: '保存当前游戏地图',
+      clearInGameBtn: '清空游戏地图 (0张)',
+      groupsEmpty: '暂无地图组。可创建“2P地图”、“8P地图”或“空地图组”，实现一键批量替换！',
+      groupMapsCount: (n) => (n === 0 ? '空组 (0 张地图)' : `${n} 张地图`),
+      groupMoreBadge: (n) => `+${n} 张`,
+      loadGroupBtn: '一键载入',
+      editBtn: '编辑',
+      createGroupTitle: '新建地图组',
+      editGroupTitle: '编辑地图组',
+      groupNamePlaceholder: '地图组名称（如 2P地图、8P地图、空组）',
+      groupSelectedCount: (n, max) => `已选择：${n} 张地图（槽位上限：${max}）`,
+      groupEmptyHint: '可添加任意数量地图（0张为空组）。载入时可任选几张或随机载入。',
+      openGroupBtn: '打开 / 挑选',
+      openShortBtn: '打开',
+      randomGroupBtn: (n) => `随机 ${n} 张`,
+      firstGroupBtn: (n) => `前 ${n} 张`,
+      backGroupsBtn: '← 返回',
+      loadSelectedBtn: (n) => `载入已选 (${n})`,
+      clearSelBtn: '清空选择',
+      useShortBtn: '载入',
+      pickHint: (max) => `点击地图最多挑选 ${max} 张一键载入，或点“载入”单张替换：`,
+      toastRandomLoaded: (name, count) => `已从“${name}”随机载入 ${count} 张地图！`,
+      toastSelectedLoaded: (name, count) => `已从“${name}”载入所选的 ${count} 张地图！`,
+      groupNoLibMaps: '地图库暂无地图，你仍可保存一个 0 地图的空组。',
+      saveGroupBtn: '保存地图组',
+      cancelBtn: '取消',
+      groupLimitWarn: (max) => `已达上限：当前账号最多支持 ${max} 张游戏内地图。`,
+      progressBackup: '正在备份...',
+      progressLoading: (i, total) => `载入中 ${i}/${total}...`,
+      progressClearing: (i, total) => `清理中 ${i}/${total}...`,
       chooseFile: '选择 .JSON 文件',
       pasteHint: '或在下方粘贴 TTMAZE1:... 分享码 / JSON',
       placeholder: '在此粘贴 TTMAZE1:... 分享码或 JSON...',
       namePlaceholder: '地图名称',
-      replaceOption: (name, id) => `替换游戏内地图：${name} (#${id})`,
+      replaceOption: (num, name, id) => `替换槽位 ${num}：${name} (#${id})`,
       saveLibOnly: '仅保存到我的地图库',
       readyPreview: (w, h, tanks, crates) => `可以导入！\n尺寸: ${w}×${h} • ${tanks} 坦克 • ${crates} 武器箱`,
       importBtn: '导入地图',
@@ -128,6 +247,7 @@
       errInvalidGrid: '地图网格数据无效。',
       errNoPlayerId: '未检测到玩家 ID，请重新打开地图编辑器。',
       errServer: '服务器错误',
+      errGroupName: '请输入地图组名称。',
       toastRefreshed: (n) => `已刷新 ${n} 张地图！`,
       toastRefreshFail: (m) => `刷新失败：${m}`,
       toastCopied: (name) => (name ? `已复制“${name}”的分享码！` : '分享码已复制！'),
@@ -135,17 +255,35 @@
       toastSavedLib: (name) => `已将“${name}”保存到我的地图库！`,
       toastAlreadyLib: (name) => `“${name}”已在我的地图库中。`,
       toastBackupAll: (n) => (n ? `已备份 ${n} 张新地图到我的地图库！` : '当前所有地图都已在地图库中。'),
-      toastLibExported: '地图库备份已下载！',
-      toastNoMazeInFile: '文件中未找到任何地图。',
-      toastRestored: (n) => `已向地图库添加 ${n} 张地图！`,
+      toastLibExported: '地图库与地图组备份已下载！',
+      toastNoMazeInFile: '文件中未找到任何地图或地图组。',
+      toastRestored: (m, g) =>
+        g ? `已恢复 ${m} 张新地图和 ${g} 个地图组！` : `已向地图库添加 ${m} 张地图！`,
       toastRestoreFail: (m) => `恢复失败：${m}`,
-      toastLoadedInstant: (name) => `已将“${name}”载入地图编辑器！`,
-      toastLoadedReopen: (name) => `已载入“${name}”！重新打开地图编辑器即可查看。`,
+      toastLoadedSlot: (name, slotNum, nextLabel) =>
+        nextLabel
+          ? `已将“${name}”载入槽位 ${slotNum}！下一个：${nextLabel}`
+          : `已将“${name}”载入槽位 ${slotNum}！`,
+      toastAddedNew: (name, nextLabel) =>
+        nextLabel
+          ? `已将“${name}”添加为新地图！下一个：${nextLabel}`
+          : `已将“${name}”添加为新地图！`,
       toastImportedInstant: (name) => `已将“${name}”导入地图编辑器！`,
       toastImportedReopen: (name) => `已导入“${name}”！重新打开地图编辑器即可查看。`,
       toastFailed: (m) => `操作失败：${m}`,
       toastImportFail: (m) => `导入失败：${m}`,
       toastDeleted: '已从我的地图库删除。',
+      toastGroupSaved: (name) => `已保存地图组“${name}”！`,
+      toastGroupDeleted: '已删除地图组。',
+      toastGroupLoaded: (name, count) =>
+        count === 0
+          ? `已载入“${name}” — 已清空所有游戏内地图（已自动备份到地图库）！`
+          : `已一键载入地图组“${name}”（共 ${count} 张）！`,
+      toastGroupPartialLimit: (name, count) =>
+        `已载入“${name}”的前 ${count} 张地图（已达账号槽位上限）。`,
+      toastClearedAll: '已清空所有游戏内地图（原地图已自动备份）！',
+      toastCurrentSavedGroup: (name, n) => `已将当前 ${n} 张地图保存为地图组“${name}”！`,
+      toastNoGameToSave: '当前游戏内没有可保存的地图。',
       promptCopy: '复制分享码：',
     },
   };
@@ -162,6 +300,7 @@
     lang: getSavedLang(),
     playerId: null,
     slotLimit: null,
+    isPremium: null,
     ajaxHeaders: { 'Content-Type': 'application/json' },
     gameMazes: [],
     activeTab: 'game',
@@ -170,10 +309,17 @@
     mazeMenuArmed: false,
     armedAt: 0,
     barVisible: false,
-    lastPointerEl: null,
-    lastPointerAt: 0,
-    mazeTriggerEl: null,
+    libTargetSlot: null,
+    sessionLoadedIds: new Set(),
+    editingGroup: null, // { id: string|null, name: string, mazeIds: string[] }
+    viewingGroupId: null,
+    groupPickIds: [],
+    isBusy: false,
   };
+
+  function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
 
   function t(key, ...args) {
     const dict = I18N[state.lang] || I18N.en;
@@ -195,35 +341,54 @@
     if (id && id !== state.playerId) {
       state.playerId = id;
       state.slotLimit = null;
+      state.isPremium = null;
+      state.libTargetSlot = null;
+    }
+  }
+
+  function applyMazesMeta(data) {
+    if (!data || typeof data !== 'object') return;
+    if (Array.isArray(data.mazes)) state.gameMazes = data.mazes;
+    if (typeof data.maxCount === 'number' && data.maxCount > 0) {
+      state.slotLimit = data.maxCount;
+    }
+    if (typeof data.premium === 'boolean') {
+      state.isPremium = data.premium;
     }
   }
 
   function detectSlotLimit() {
+    if (typeof state.slotLimit === 'number' && state.slotLimit > 0) return;
+    if (mazeCreatorOverlay && typeof mazeCreatorOverlay.maxCount === 'number' && mazeCreatorOverlay.maxCount > 0) {
+      state.slotLimit = mazeCreatorOverlay.maxCount;
+      return;
+    }
     const txt = document.body ? document.body.innerText || '' : '';
     if (/premium membership is required to make more/i.test(txt)) {
       state.slotLimit = state.gameMazes.length || 3;
     } else if (state.gameMazes.length >= PREMIUM_MAX_SLOTS) {
       state.slotLimit = PREMIUM_MAX_SLOTS;
-    } else if (state.slotLimit !== null && state.gameMazes.length > state.slotLimit) {
-      state.slotLimit = null;
     }
   }
 
-  function hasFreeSlot() {
+  function getEffectiveMaxSlots() {
     detectSlotLimit();
-    const limit = state.slotLimit ?? PREMIUM_MAX_SLOTS;
-    return state.gameMazes.length < limit;
+    return state.slotLimit ?? PREMIUM_MAX_SLOTS;
   }
 
-  document.addEventListener('pointerdown', (e) => {
-    const target = e.target;
-    if (!target || !(target instanceof Element)) return;
-    if (target.closest('#tt-maze-bar') || target.closest('#tt-maze-backdrop')) return;
-    state.lastPointerEl = target;
-    state.lastPointerAt = Date.now();
-  }, true);
+  function hasFreeSlot() {
+    return state.gameMazes.length < getEffectiveMaxSlots();
+  }
 
-  // --- Hook window.fetch to detect Maze Creator calls & playerId ---
+  function getDefaultTargetValue() {
+    if (hasFreeSlot()) return '__NEW__';
+    if (state.gameMazes.length) {
+      return String(state.gameMazes[state.gameMazes.length - 1].mazeId);
+    }
+    return '__NEW__';
+  }
+
+  // --- Hook window.fetch to detect Maze Creator calls, playerId, mazes & maxCount ---
   const PLAYER_ID_METHODS = new Set([
     'tanktrouble.customMaze.getMazes',
     'tanktrouble.customMaze.saveMaze',
@@ -260,21 +425,15 @@
     if (reqJson && reqJson.method === 'tanktrouble.customMaze.getMazes') {
       state.mazeMenuArmed = true;
       state.armedAt = Date.now();
-      if (state.lastPointerEl && Date.now() - state.lastPointerAt < 900) {
-        const tag = state.lastPointerEl.tagName;
-        if (tag !== 'CANVAS' && tag !== 'BODY' && tag !== 'HTML') {
-          state.mazeTriggerEl = state.lastPointerEl;
-        }
-      }
       res.clone().json().then((json) => {
-        const list = json?.result?.data?.mazes;
-        if (Array.isArray(list)) {
-          state.gameMazes = list;
+        const data = json?.result?.data;
+        if (data && Array.isArray(data.mazes)) {
+          applyMazesMeta(data);
           updateStaticLabels();
-          if (state.modalOpen) renderBody();
+          if (state.modalOpen && !state.isBusy) renderBody();
         }
-        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 150);
-        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 450);
+        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 120);
+        setTimeout(() => { syncVisibility(); detectSlotLimit(); }, 400);
       }).catch(() => {});
     }
 
@@ -313,7 +472,6 @@
     else if (slot === 'floor1') spriteBank.floors[1] = img;
   }
 
-  // Passively capture the exact hashed/CDN URLs TankTrouble itself loads
   try {
     const imgSrcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
     if (imgSrcDesc && imgSrcDesc.set && imgSrcDesc.get) {
@@ -357,7 +515,7 @@
     return pending.length ? Promise.all(pending).then(() => spriteBank) : Promise.resolve(spriteBank);
   }
 
-  // --- Detect whether Maze Creator overlay is open ---
+  // --- Detect Maze Creator overlay & direct live refresh ---
   function isNodeVisible(el) {
     if (!el || !el.isConnected) return false;
     const style = window.getComputedStyle(el);
@@ -379,6 +537,11 @@
   }
 
   function findMazeOverlayElement() {
+    const mc = document.querySelector('.mazeCreator');
+    if (mc && !isInsideIgnoredArea(mc) && isNodeVisible(mc)) {
+      return mc;
+    }
+
     const candidates = document.querySelectorAll(
       '#overlay, .overlay, [id*="overlay" i], [class*="overlay" i], [id*="maze" i], [class*="maze" i], .modal'
     );
@@ -398,17 +561,6 @@
 
     if (state.mazeMenuArmed) {
       if (fallbackOverlay) return fallbackOverlay;
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const val = node.nodeValue || '';
-        if (/Max\s+\d+\s+tanks|Maze fits max|You have made \d+ mazes|premium membership is required/i.test(val)) {
-          const parent = node.parentElement;
-          if (parent && !isInsideIgnoredArea(parent) && isNodeVisible(parent)) {
-            return parent;
-          }
-        }
-      }
       if (Date.now() - state.armedAt < 1200) return document.body;
       state.mazeMenuArmed = false;
     }
@@ -431,54 +583,17 @@
     }
   }
 
-  async function tryInstantRefresh() {
+  function refreshMazeCreatorInPlace() {
     try {
-      const overlayEl = findMazeOverlayElement();
-      const trigger = state.mazeTriggerEl;
-
-      if (overlayEl && trigger && trigger.isConnected) {
-        const closeSelectors = [
-          '.close',
-          '.closeButton',
-          '[class*="close" i]',
-          '[id*="close" i]',
-          'button[aria-label*="close" i]',
-        ];
-        let closeBtn = null;
-        for (const sel of closeSelectors) {
-          const found = overlayEl.querySelector(sel);
-          if (found && isNodeVisible(found)) {
-            closeBtn = found;
-            break;
-          }
-        }
-
-        if (closeBtn) {
-          closeModal();
-          closeBtn.click();
-          await new Promise((r) => setTimeout(r, 180));
-          trigger.click();
-          return true;
-        }
-      }
-
-      const om = window.OverlayManager || (window.TankTrouble && window.TankTrouble.OverlayManager);
-      if (om && typeof om.popOverlay === 'function' && typeof om.pushOverlay === 'function') {
-        const stack = om.overlays || om._overlays || om.overlayStack;
-        const current = Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
-        if (current) {
-          closeModal();
-          om.popOverlay(true, false);
-          await new Promise((r) => setTimeout(r, 120));
-          om.pushOverlay(current, {});
-          return true;
-        }
+      if (mazeCreatorOverlay && typeof mazeCreatorOverlay._loadMazes === 'function' && mazeCreatorOverlay.showing) {
+        mazeCreatorOverlay._loadMazes();
+        return true;
       }
     } catch (_) {}
     return false;
   }
 
-  // --- Helpers: Base64, Library storage, Validation ---
+  // --- Helpers: Base64, Library & Groups storage, Validation ---
   function toBase64(str) {
     const bytes = new TextEncoder().encode(str);
     let bin = '';
@@ -497,7 +612,16 @@
     try {
       const raw = localStorage.getItem(LIBRARY_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      let changed = false;
+      for (let i = 0; i < parsed.length; i++) {
+        if (!parsed[i].id) {
+          parsed[i].id = 'm_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6);
+          changed = true;
+        }
+      }
+      if (changed) localStorage.setItem(LIBRARY_KEY, JSON.stringify(parsed));
+      return parsed;
     } catch (_) {
       return [];
     }
@@ -508,24 +632,76 @@
     updateStaticLabels();
   }
 
+  function loadGroups() {
+    try {
+      const raw = localStorage.getItem(GROUPS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveGroups(list) {
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(list));
+    updateStaticLabels();
+  }
+
+  function removeMazeIdFromAllGroups(mazeId) {
+    const groups = loadGroups();
+    let changed = false;
+    for (const g of groups) {
+      if (Array.isArray(g.mazeIds) && g.mazeIds.includes(mazeId)) {
+        g.mazeIds = g.mazeIds.filter((id) => id !== mazeId);
+        changed = true;
+      }
+    }
+    if (changed) saveGroups(groups);
+  }
+
+  function resolveGroupMazes(group, lib = loadLibrary()) {
+    const mapById = new Map(lib.map((item) => [item.id, item]));
+    const out = [];
+    for (const id of (group.mazeIds || [])) {
+      const found = mapById.get(id);
+      if (found) out.push(found);
+    }
+    return out;
+  }
+
   function mazeFingerprint(name, data) {
     return `${name || ''}::${JSON.stringify(data || {})}`;
   }
 
-  function addToLibraryUnique(name, data) {
+  function ensureInLibrary(name, data) {
     const lib = loadLibrary();
     const fp = mazeFingerprint(name, data);
-    if (lib.some((item) => mazeFingerprint(item.name, item.data) === fp)) {
-      return false;
-    }
+    const existing = lib.find((item) => mazeFingerprint(item.name, item.data) === fp);
+    if (existing) return { id: existing.id, added: false };
+    const id = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     lib.unshift({
-      id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id,
       name: name || 'Untitled',
       savedAt: new Date().toISOString(),
       data,
     });
     saveLibrary(lib);
-    return true;
+    return { id, added: true };
+  }
+
+  function addToLibraryUnique(name, data) {
+    return ensureInLibrary(name, data).added;
+  }
+
+  function backupCurrentGameMazes() {
+    let added = 0;
+    const ids = [];
+    for (const m of state.gameMazes) {
+      const res = ensureInLibrary(m.name || 'Untitled', m.data);
+      if (res.added) added++;
+      ids.push(res.id);
+    }
+    return { added, ids };
   }
 
   function encodeShareCode(name, data) {
@@ -571,6 +747,10 @@
 
   function detectPlayerId() {
     try {
+      if (mazeCreatorOverlay && mazeCreatorOverlay.playerId) {
+        setActivePlayerId(mazeCreatorOverlay.playerId);
+        return state.playerId;
+      }
       if (window.Users && typeof window.Users.getAuthenticatedPlayerIds === 'function') {
         const ids = window.Users.getAuthenticatedPlayerIds().map(String);
         if (ids.length) {
@@ -611,11 +791,11 @@
     }
     try {
       const data = await rpcCall('tanktrouble.customMaze.getMazes', [pid]);
-      state.gameMazes = Array.isArray(data?.mazes) ? data.mazes : [];
+      applyMazesMeta(data);
       detectSlotLimit();
       updateStaticLabels();
       if (!silent) toast(t('toastRefreshed', state.gameMazes.length));
-      if (state.modalOpen) renderBody();
+      if (state.modalOpen && !state.isBusy) renderBody();
       return true;
     } catch (e) {
       if (!silent) toast(t('toastRefreshFail', e.message), true);
@@ -627,23 +807,141 @@
     const pid = detectPlayerId();
     if (!pid) throw new Error(t('errNoPlayerId'));
     const cleanName = (name || 'Maze').slice(0, MAX_NAME_LENGTH);
+
+    // If trying to add new when slots are already full, auto-replace the LAST map
+    let targetId = mazeId;
+    if (targetId === null && !hasFreeSlot() && state.gameMazes.length) {
+      targetId = Number(state.gameMazes[state.gameMazes.length - 1].mazeId);
+    }
+
     try {
-      const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, mazeId, cleanName, data]);
-      if (mazeId === null && state.slotLimit !== null && state.gameMazes.length + 1 > state.slotLimit) {
-        state.slotLimit = null;
-      }
+      const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, targetId, cleanName, data]);
       await refreshGameMazes(true);
-      return out;
+      const liveRefreshed = refreshMazeCreatorInPlace();
+      return {
+        out,
+        usedTargetId: targetId,
+        createdMazeId: out?.mazeId ?? null,
+        liveRefreshed,
+      };
     } catch (e) {
-      if (mazeId === null && /premium|limit|max|more/i.test(e.message || '')) {
+      // Fallback: if server rejects new maze due to free/premium limit, replace the LAST map seamlessly
+      if (targetId === null && /premium|limit|max|more/i.test(e.message || '')) {
         state.slotLimit = state.gameMazes.length || 3;
-        if (state.modalOpen) renderBody();
+        if (state.gameMazes.length) {
+          const lastId = Number(state.gameMazes[state.gameMazes.length - 1].mazeId);
+          const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, lastId, cleanName, data]);
+          await refreshGameMazes(true);
+          const liveRefreshed = refreshMazeCreatorInPlace();
+          return {
+            out,
+            usedTargetId: lastId,
+            createdMazeId: out?.mazeId ?? null,
+            liveRefreshed,
+          };
+        }
       }
       throw e;
     }
   }
 
-  // --- Exact TankTrouble Thumbnail Renderer (Pixel-for-Pixel Match) ---
+  // Batch load a Map Group (0..maxCount maps): auto-backup -> replace -> add -> delete extras -> live refresh
+  async function applyMapGroup(groupMazes, onProgress) {
+    const pid = detectPlayerId();
+    if (!pid) throw new Error(t('errNoPlayerId'));
+
+    if (onProgress) onProgress(t('progressBackup'));
+    await refreshGameMazes(true);
+    backupCurrentGameMazes();
+
+    const maxSlots = getEffectiveMaxSlots();
+    const targetList = groupMazes.slice(0, maxSlots);
+    const truncatedByKnownLimit = groupMazes.length > maxSlots;
+
+    const existing = [...state.gameMazes];
+    const replaceCount = Math.min(existing.length, targetList.length);
+    const totalOps = targetList.length + Math.max(0, existing.length - targetList.length);
+    let doneOps = 0;
+    let loadedCount = 0;
+    let hitServerLimit = false;
+
+    // 1. Replace existing slots in-place
+    for (let i = 0; i < replaceCount; i++) {
+      doneOps++;
+      if (onProgress) onProgress(t('progressLoading', doneOps, totalOps));
+      const m = targetList[i];
+      const cleanName = (m.name || 'Maze').slice(0, MAX_NAME_LENGTH);
+      await rpcCall('tanktrouble.customMaze.saveMaze', [pid, Number(existing[i].mazeId), cleanName, m.data]);
+      loadedCount++;
+      await sleep(120);
+    }
+
+    // 2. Add remaining maps into free slots
+    for (let i = replaceCount; i < targetList.length; i++) {
+      doneOps++;
+      if (onProgress) onProgress(t('progressLoading', doneOps, totalOps));
+      const m = targetList[i];
+      const cleanName = (m.name || 'Maze').slice(0, MAX_NAME_LENGTH);
+      try {
+        await rpcCall('tanktrouble.customMaze.saveMaze', [pid, null, cleanName, m.data]);
+        loadedCount++;
+        await sleep(120);
+      } catch (e) {
+        if (/premium|limit|max|more/i.test(e.message || '')) {
+          state.slotLimit = loadedCount || 3;
+          hitServerLimit = true;
+          break;
+        }
+        throw e;
+      }
+    }
+
+    // 3. Delete extra in-game slots if group has fewer maps (including 0 maps / Empty group)
+    for (let i = existing.length - 1; i >= targetList.length; i--) {
+      doneOps++;
+      if (onProgress) onProgress(t('progressClearing', doneOps, totalOps));
+      await rpcCall('tanktrouble.customMaze.deleteMaze', [pid, Number(existing[i].mazeId)]);
+      await sleep(120);
+    }
+
+    await refreshGameMazes(true);
+    const liveRefreshed = refreshMazeCreatorInPlace();
+
+    return {
+      loadedCount,
+      truncated: truncatedByKnownLimit || hitServerLimit,
+      liveRefreshed,
+    };
+  }
+
+  // Move target slot BACKWARDS one by one when full: Slot N -> Slot N-1 -> ... -> Slot 1 -> Slot N
+  function advanceLibraryTargetBackwards(usedTargetId, createdMazeId) {
+    const len = state.gameMazes.length;
+    if (!len) {
+      state.libTargetSlot = '__NEW__';
+      return null;
+    }
+
+    if (usedTargetId === null) {
+      if (hasFreeSlot()) {
+        state.libTargetSlot = '__NEW__';
+        return null;
+      }
+      const createdIdx = createdMazeId != null
+        ? state.gameMazes.findIndex((m) => Number(m.mazeId) === Number(createdMazeId))
+        : len - 1;
+      const nextIdx = createdIdx >= 0 ? (createdIdx - 1 + len) % len : len - 1;
+      state.libTargetSlot = String(state.gameMazes[nextIdx].mazeId);
+      return `Slot ${nextIdx + 1}`;
+    }
+
+    const idx = state.gameMazes.findIndex((m) => Number(m.mazeId) === Number(usedTargetId));
+    const nextIdx = idx >= 0 ? (idx - 1 + len) % len : len - 1;
+    state.libTargetSlot = String(state.gameMazes[nextIdx].mazeId);
+    return `Slot ${nextIdx + 1}`;
+  }
+
+  // --- Exact TankTrouble Thumbnail Renderer (Straight Tanks & Crates) ---
   function mapChannels(colourId, fn) {
     const base = TT_COLOURS[(colourId || 1) - 1] ?? TT_COLOURS[0];
     const r = Math.min(255, Math.max(0, Math.round(fn((base >> 16) & 255))));
@@ -678,12 +976,9 @@
 
   function drawSpawnExact(ctx, type, x, y) {
     const img = spriteBank[type];
-    const seed = ((x * 73856093) ^ (y * 19349663) ^ (type === 'tank' ? 19 : 97)) >>> 0;
-    const angle = ((seed % 360) * Math.PI) / 180;
 
     ctx.save();
     ctx.translate(x + 0.5, y + 0.5);
-    ctx.rotate(angle);
 
     if (img && img.naturalWidth > 0) {
       const w = img.naturalWidth / MAZE_TILE_SIZE;
@@ -724,7 +1019,6 @@
     const floorImages = Array.isArray(data.floorImages) ? data.floorImages : [];
     const overlap = 1 / scale;
 
-    // 1. Floors + Official TankTrouble floor texture multiply pass
     for (let h = 0; h < cols; ++h) {
       for (let m = 0; m < rows; ++m) {
         if (!isTilePresent(tiles, h, m)) continue;
@@ -744,7 +1038,6 @@
       }
     }
 
-    // 2. Official Tank & Crate Spawns
     if (Array.isArray(data.tankSpawns)) {
       for (const sp of data.tankSpawns) {
         if (typeof sp?.x === 'number' && typeof sp?.y === 'number') {
@@ -760,7 +1053,6 @@
       }
     }
 
-    // 3. Exact Walls (MAZE_WALL_WIDTH / MAZE_TILE_SIZE / 2 = 0.04)
     const r = MAZE_WALL_WIDTH / MAZE_TILE_SIZE / 2;
     for (let h = 0; h <= cols; ++h) {
       for (let m = 0; m <= rows; ++m) {
@@ -820,7 +1112,7 @@
   }
 
   // --- UI ---
-  let barEl, barExpBtn, barImpBtn, barLibBtn, barLangBtn;
+  let barEl, barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barLangBtn;
   let backdropEl, titleEl, refreshBtn, modalLangBtn, bodyEl, toastEl, creditPrefixEl;
   let tabBtns = {};
 
@@ -831,13 +1123,14 @@
     toastEl.style.borderColor = isErr ? '#9a1b1b' : '#1b5e20';
     toastEl.style.opacity = '1';
     clearTimeout(toastEl._t);
-    toastEl._t = setTimeout(() => { toastEl.style.opacity = '0'; }, 3500);
+    toastEl._t = setTimeout(() => { toastEl.style.opacity = '0'; }, 3800);
   }
 
   function updateStaticLabels() {
     if (barExpBtn) barExpBtn.textContent = t('barExport');
     if (barImpBtn) barImpBtn.textContent = t('barImport');
     if (barLibBtn) barLibBtn.textContent = t('barLibrary', loadLibrary().length);
+    if (barGrpBtn) barGrpBtn.textContent = t('barGroups', loadGroups().length);
     if (barLangBtn) barLangBtn.textContent = t('langBtn');
     if (titleEl) titleEl.textContent = t('title');
     if (refreshBtn) refreshBtn.textContent = t('refresh');
@@ -845,6 +1138,7 @@
     if (creditPrefixEl) creditPrefixEl.textContent = t('madeByPrefix');
     if (tabBtns.game) tabBtns.game.textContent = t('tabGame');
     if (tabBtns.library) tabBtns.library.textContent = t('tabLibrary');
+    if (tabBtns.groups) tabBtns.groups.textContent = t('tabGroups');
     if (tabBtns.import) tabBtns.import.textContent = t('tabImport');
   }
 
@@ -871,11 +1165,18 @@
       }
       .tt-btn:hover { filter: brightness(1.06); }
       .tt-btn:active { transform: translateY(1px); }
+      .tt-btn:disabled { opacity: 0.65; cursor: wait; }
       .tt-btn-blue {
         background: linear-gradient(180deg, #3a96ec 0%, #1c72c9 100%);
         border: 2px solid #155aa1; color: #ffffff;
         text-shadow: 0 1px 1px rgba(0,0,0,0.35);
         box-shadow: 0 2px 0 #11477f;
+      }
+      .tt-btn-green {
+        background: linear-gradient(180deg, #34b857 0%, #208c3d 100%);
+        border: 2px solid #176c2e; color: #ffffff;
+        text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+        box-shadow: 0 2px 0 #125624;
       }
       .tt-btn-grey {
         background: linear-gradient(180deg, #ffffff 0%, #e1e5eb 100%);
@@ -896,7 +1197,7 @@
         font-family: Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #2b3036;
       }
       #tt-maze-modal {
-        width: min(680px, 94vw); max-height: 85vh;
+        width: min(700px, 94vw); max-height: 86vh;
         background: #f0f2f5; border: 4px solid #c3c9d1; border-radius: 12px;
         display: flex; flex-direction: column; overflow: hidden;
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
@@ -917,7 +1218,7 @@
         font-size: 16px; line-height: 1;
       }
       .tt-m-tabs {
-        display: flex; gap: 8px; padding: 10px 16px;
+        display: flex; gap: 8px; padding: 10px 16px; flex-wrap: wrap;
         background: #e6eaef; border-bottom: 2px solid #cfd5de;
       }
       .tt-m-tab {
@@ -949,6 +1250,49 @@
         display: flex; gap: 14px; align-items: center; padding: 10px;
         background: #ffffff; border: 2px solid #d1d7e0; border-radius: 9px;
         box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+      }
+      .tt-m-group-card {
+        display: flex; flex-direction: column; gap: 8px; padding: 12px;
+        background: #ffffff; border: 2px solid #d1d7e0; border-radius: 9px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+      }
+      .tt-m-group-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      }
+      .tt-m-badge {
+        display: inline-block; padding: 2px 8px; border-radius: 99px;
+        font-size: 11px; font-weight: 800; background: #e3eefc; color: #155aa1;
+        border: 1px solid #b6d3f7;
+      }
+      .tt-m-badge-empty {
+        background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe;
+      }
+      .tt-m-thumbs-row {
+        display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      }
+      .tt-m-more-pill {
+        padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 800;
+        background: #eef1f6; color: #4a535e; border: 1.5px solid #cfd5de;
+      }
+      .tt-m-picker-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 8px; max-height: 225px; overflow-y: auto; padding: 4px 2px;
+      }
+      .tt-m-pick-item {
+        display: flex; gap: 8px; align-items: center; padding: 7px;
+        background: #ffffff; border: 2px solid #d1d7e0; border-radius: 8px;
+        cursor: pointer; user-select: none; position: relative;
+        transition: border-color 0.12s ease, background 0.12s ease;
+      }
+      .tt-m-pick-item:hover { border-color: #7eb5ec; }
+      .tt-m-pick-item.selected {
+        border-color: #1c72c9; background: #eef6ff;
+      }
+      .tt-m-order-pill {
+        position: absolute; top: 4px; right: 5px;
+        min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px;
+        background: #1c72c9; color: #ffffff; font-size: 11px; font-weight: 800;
+        display: inline-flex; align-items: center; justify-content: center;
       }
       .tt-m-preview-wrap {
         flex-shrink: 0; border-radius: 7px;
@@ -1003,6 +1347,11 @@
   function openModal(tab) {
     state.activeTab = tab;
     state.modalOpen = true;
+    state.editingGroup = null;
+    state.viewingGroupId = null;
+    state.groupPickIds = [];
+    state.sessionLoadedIds.clear();
+    state.libTargetSlot = getDefaultTargetValue();
     backdropEl.style.display = 'flex';
     ensureSpritesLoaded();
     detectSlotLimit();
@@ -1011,7 +1360,12 @@
   }
 
   function closeModal() {
+    if (state.isBusy) return;
     state.modalOpen = false;
+    state.editingGroup = null;
+    state.viewingGroupId = null;
+    state.groupPickIds = [];
+    state.sessionLoadedIds.clear();
     if (backdropEl) backdropEl.style.display = 'none';
   }
 
@@ -1025,9 +1379,10 @@
     barExpBtn = makeBtn(t('barExport'), 'blue', () => openModal('game'));
     barImpBtn = makeBtn(t('barImport'), 'blue', () => openModal('import'));
     barLibBtn = makeBtn(t('barLibrary', loadLibrary().length), 'grey', () => openModal('library'));
+    barGrpBtn = makeBtn(t('barGroups', loadGroups().length), 'grey', () => openModal('groups'));
     barLangBtn = makeBtn(t('langBtn'), 'grey', toggleLang);
 
-    barEl.append(barExpBtn, barImpBtn, barLibBtn, barLangBtn);
+    barEl.append(barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barLangBtn);
     document.body.appendChild(barEl);
 
     backdropEl = document.createElement('div');
@@ -1049,7 +1404,10 @@
     const hRight = document.createElement('div');
     hRight.style.cssText = 'display:flex;gap:8px;align-items:center;';
     modalLangBtn = makeBtn(t('langBtn'), 'grey', toggleLang, true);
-    refreshBtn = makeBtn(t('refresh'), 'grey', () => refreshGameMazes(false), true);
+    refreshBtn = makeBtn(t('refresh'), 'grey', () => {
+      refreshGameMazes(false);
+      refreshMazeCreatorInPlace();
+    }, true);
 
     const closeBtn = makeBtn('✕', 'red', closeModal);
     closeBtn.classList.add('tt-m-close');
@@ -1061,6 +1419,7 @@
     [
       ['game', 'tabGame'],
       ['library', 'tabLibrary'],
+      ['groups', 'tabGroups'],
       ['import', 'tabImport'],
     ].forEach(([key, i18nKey]) => {
       const b = document.createElement('button');
@@ -1068,7 +1427,11 @@
       b.className = 'tt-m-tab';
       b.textContent = t(i18nKey);
       b.addEventListener('click', () => {
+        if (state.isBusy) return;
         state.activeTab = key;
+        state.editingGroup = null;
+        state.viewingGroupId = null;
+        state.groupPickIds = [];
         renderBody();
       });
       tabBtns[key] = b;
@@ -1119,11 +1482,50 @@
     Object.entries(tabBtns).forEach(([k, btn]) => {
       btn.classList.toggle('active', k === state.activeTab);
     });
+    const prevScroll = bodyEl.scrollTop;
     bodyEl.innerHTML = '';
 
     if (state.activeTab === 'game') renderGameTab();
     else if (state.activeTab === 'library') renderLibraryTab();
+    else if (state.activeTab === 'groups') renderGroupsTab();
     else renderImportTab();
+
+    bodyEl.scrollTop = prevScroll;
+  }
+
+  async function runClearAllInGame(triggerBtn) {
+    if (state.isBusy) return;
+    state.isBusy = true;
+    const origText = triggerBtn.textContent;
+    triggerBtn.disabled = true;
+    try {
+      await applyMapGroup([], (msg) => {
+        triggerBtn.textContent = msg;
+      });
+      toast(t('toastClearedAll'));
+      renderBody();
+    } catch (e) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origText;
+      toast(t('toastFailed', e.message), true);
+    } finally {
+      state.isBusy = false;
+    }
+  }
+
+  function startSaveCurrentAsGroup() {
+    if (!state.gameMazes.length) {
+      toast(t('toastNoGameToSave'), true);
+      return;
+    }
+    const { ids } = backupCurrentGameMazes();
+    state.activeTab = 'groups';
+    state.editingGroup = {
+      id: null,
+      name: `Group (${ids.length} Maps)`,
+      mazeIds: ids,
+    };
+    renderBody();
   }
 
   function renderGameTab() {
@@ -1136,20 +1538,25 @@
     }
 
     const topRow = document.createElement('div');
-    topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
+    topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
     const countTxt = document.createElement('span');
     countTxt.style.cssText = 'font-size:12px;font-weight:700;color:#525c68;';
-    countTxt.textContent = t('currentGameMazes', state.gameMazes.length);
-    topRow.append(
-      countTxt,
-      makeBtn(t('backupAll'), 'blue', () => {
-        let added = 0;
-        for (const m of state.gameMazes) {
-          if (addToLibraryUnique(m.name || 'Untitled', m.data)) added++;
-        }
-        toast(t('toastBackupAll', added));
-      }, true)
-    );
+    countTxt.textContent = t('currentGameMazes', state.gameMazes.length, state.slotLimit);
+
+    const topBtns = document.createElement('div');
+    topBtns.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+    topBtns.appendChild(makeBtn(t('backupAll'), 'blue', () => {
+      const { added } = backupCurrentGameMazes();
+      toast(t('toastBackupAll', added));
+    }, true));
+
+    topBtns.appendChild(makeBtn(t('saveAsGroup'), 'grey', startSaveCurrentAsGroup, true));
+
+    const clearBtn = makeBtn(t('clearAllBtn'), 'red', () => runClearAllInGame(clearBtn), true);
+    topBtns.appendChild(clearBtn);
+
+    topRow.append(countTxt, topBtns);
     bodyEl.appendChild(topRow);
 
     for (const m of state.gameMazes) {
@@ -1208,7 +1615,7 @@
 
     const select = document.createElement('select');
     select.className = 'tt-m-select';
-    select.style.maxWidth = '230px';
+    select.style.maxWidth = '245px';
 
     const canAppend = hasFreeSlot();
     const newOpt = document.createElement('option');
@@ -1216,19 +1623,39 @@
     newOpt.textContent = t('addAsNew');
 
     if (canAppend) select.appendChild(newOpt);
-    for (const m of state.gameMazes) {
+    state.gameMazes.forEach((m, i) => {
       const opt = document.createElement('option');
       opt.value = String(m.mazeId);
-      opt.textContent = `${m.name || t('unnamed')} (#${m.mazeId})`;
+      opt.textContent = t('slotOption', i + 1, m.name || t('unnamed'), m.mazeId);
       select.appendChild(opt);
-    }
+    });
     if (!canAppend) select.appendChild(newOpt);
+
+    const validVals = Array.from(select.options).map((o) => o.value);
+    if (
+      state.libTargetSlot &&
+      validVals.includes(state.libTargetSlot) &&
+      !(state.libTargetSlot === '__NEW__' && !canAppend && state.gameMazes.length)
+    ) {
+      select.value = state.libTargetSlot;
+    } else {
+      select.value = getDefaultTargetValue();
+      state.libTargetSlot = select.value;
+    }
+    select.addEventListener('change', () => {
+      state.libTargetSlot = select.value;
+    });
+
     slotWrap.append(lbl, select);
 
     const backupRow = document.createElement('div');
     backupRow.style.cssText = 'display:flex;gap:6px;';
     backupRow.appendChild(makeBtn(t('exportAll'), 'grey', () => {
-      downloadJson(`tt-maze-library-${Date.now()}.json`, { ttVaultFormat: 1, mazes: loadLibrary() });
+      downloadJson(`tt-maze-library-${Date.now()}.json`, {
+        ttVaultFormat: 2,
+        mazes: loadLibrary(),
+        groups: loadGroups(),
+      });
       toast(t('toastLibExported'));
     }, true));
     backupRow.appendChild(makeBtn(t('restoreFile'), 'grey', () => {
@@ -1239,10 +1666,39 @@
         try {
           const parsed = JSON.parse(await inp.files[0].text());
           const arr = Array.isArray(parsed?.mazes) ? parsed.mazes : [];
-          if (!arr.length) throw new Error(t('toastNoMazeInFile'));
-          saveLibrary([...arr, ...loadLibrary()]);
+          const grpArr = Array.isArray(parsed?.groups) ? parsed.groups : [];
+          if (!arr.length && !grpArr.length) throw new Error(t('toastNoMazeInFile'));
+
+          const idMap = new Map();
+          let addedMazes = 0;
+          for (const m of arr) {
+            if (!m || !m.data || !Array.isArray(m.data.tiles)) continue;
+            const res = ensureInLibrary(m.name || 'Untitled', m.data);
+            if (res.added) addedMazes++;
+            if (m.id) idMap.set(m.id, res.id);
+          }
+
+          let addedGroups = 0;
+          if (grpArr.length) {
+            const curGroups = loadGroups();
+            for (const g of grpArr) {
+              if (!g || typeof g.name !== 'string') continue;
+              const remappedIds = Array.isArray(g.mazeIds)
+                ? g.mazeIds.map((oldId) => idMap.get(oldId) || oldId)
+                : [];
+              curGroups.unshift({
+                id: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name: g.name.trim() || 'Imported Group',
+                mazeIds: remappedIds,
+                updatedAt: new Date().toISOString(),
+              });
+              addedGroups++;
+            }
+            saveGroups(curGroups);
+          }
+
           renderBody();
-          toast(t('toastRestored', arr.length));
+          toast(t('toastRestored', addedMazes, addedGroups));
         } catch (e) {
           toast(t('toastRestoreFail', e.message), true);
         }
@@ -1282,16 +1738,43 @@
       const actions = document.createElement('div');
       actions.className = 'tt-m-actions';
 
-      actions.appendChild(makeBtn(t('useInGame'), 'blue', async () => {
-        const targetId = select.value === '__NEW__' ? null : Number(select.value);
+      const itemKey = item.id || String(idx);
+      const isLoaded = state.sessionLoadedIds.has(itemKey);
+
+      const useBtn = makeBtn(isLoaded ? t('loadedBtn') : t('useInGame'), isLoaded ? 'green' : 'blue', async () => {
+        if (state.isBusy) return;
+        state.isBusy = true;
+        useBtn.disabled = true;
+        useBtn.textContent = t('loadingBtn');
+
+        const selectedVal = select.value;
+        const requestedId = selectedVal === '__NEW__' ? null : Number(selectedVal);
+
         try {
-          await saveMazeToGame(targetId, item.name, item.data);
-          const refreshed = await tryInstantRefresh();
-          toast(refreshed ? t('toastLoadedInstant', displayName) : t('toastLoadedReopen', displayName));
+          const result = await saveMazeToGame(requestedId, item.name, item.data);
+          state.sessionLoadedIds.add(itemKey);
+
+          const nextLabel = advanceLibraryTargetBackwards(result.usedTargetId, result.createdMazeId);
+          renderBody();
+
+          if (result.usedTargetId === null) {
+            toast(t('toastAddedNew', displayName, nextLabel));
+          } else {
+            const usedSlotIdx = state.gameMazes.findIndex(
+              (m) => Number(m.mazeId) === Number(result.usedTargetId)
+            );
+            toast(t('toastLoadedSlot', displayName, (usedSlotIdx >= 0 ? usedSlotIdx + 1 : state.gameMazes.length), nextLabel));
+          }
         } catch (e) {
+          useBtn.disabled = false;
+          useBtn.textContent = isLoaded ? t('loadedBtn') : t('useInGame');
           toast(t('toastFailed', e.message), true);
+        } finally {
+          state.isBusy = false;
         }
-      }, true));
+      }, true);
+
+      actions.appendChild(useBtn);
 
       actions.appendChild(makeBtn(t('copyCode'), 'grey', () => {
         copyText(encodeShareCode(item.name, item.data), t('toastCopied', displayName));
@@ -1305,14 +1788,550 @@
 
       actions.appendChild(makeBtn(t('delete'), 'red', () => {
         const cur = loadLibrary();
-        cur.splice(idx, 1);
+        const [removed] = cur.splice(idx, 1);
         saveLibrary(cur);
+        if (removed && removed.id) removeMazeIdFromAllGroups(removed.id);
         renderBody();
         toast(t('toastDeleted'));
       }, true));
 
       info.append(nameEl, meta, actions);
       card.appendChild(info);
+      bodyEl.appendChild(card);
+    });
+  }
+
+  function pickRandomItems(arr, count) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, Math.min(count, copy.length));
+  }
+
+  function renderGroupEditor() {
+    const eg = state.editingGroup;
+    const lib = loadLibrary();
+    const maxSlots = getEffectiveMaxSlots();
+
+    const box = document.createElement('div');
+    box.className = 'tt-m-group-card';
+
+    const head = document.createElement('div');
+    head.className = 'tt-m-group-head';
+    const heading = document.createElement('div');
+    heading.className = 'tt-m-name';
+    heading.textContent = eg.id ? t('editGroupTitle') : t('createGroupTitle');
+
+    const countBadge = document.createElement('span');
+    countBadge.className = 'tt-m-badge';
+    countBadge.textContent = t('groupSelectedCount', eg.mazeIds.length, maxSlots);
+    head.append(heading, countBadge);
+
+    const nameInput = document.createElement('input');
+    nameInput.className = 'tt-m-input';
+    nameInput.placeholder = t('groupNamePlaceholder');
+    nameInput.maxLength = 32;
+    nameInput.value = eg.name || '';
+    nameInput.addEventListener('input', () => {
+      eg.name = nameInput.value;
+    });
+
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12px;color:#5a6470;font-weight:600;';
+    hint.textContent = t('groupEmptyHint');
+
+    box.append(head, nameInput, hint);
+
+    if (!lib.length) {
+      const note = document.createElement('div');
+      note.className = 'tt-m-note';
+      note.textContent = t('groupNoLibMaps');
+      box.appendChild(note);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'tt-m-picker-grid';
+
+      for (const item of lib) {
+        const pick = document.createElement('div');
+        const selIdx = eg.mazeIds.indexOf(item.id);
+        pick.className = 'tt-m-pick-item' + (selIdx >= 0 ? ' selected' : '');
+
+        pick.appendChild(createPreviewCanvas(item.data, 68, 44));
+
+        const info = document.createElement('div');
+        info.className = 'tt-m-info';
+        const nm = document.createElement('div');
+        nm.className = 'tt-m-name';
+        nm.style.fontSize = '12px';
+        nm.textContent = item.name || t('unnamed');
+        const dims = item.data?.tiles ? `${item.data.tiles.length}×${item.data.tiles[0]?.length || 0}` : '?';
+        const mt = document.createElement('div');
+        mt.className = 'tt-m-meta';
+        mt.style.fontSize = '11px';
+        mt.textContent = `${dims} • ${item.data?.tankSpawns?.length || 0}T`;
+        info.append(nm, mt);
+        pick.appendChild(info);
+
+        if (selIdx >= 0) {
+          const pill = document.createElement('span');
+          pill.className = 'tt-m-order-pill';
+          pill.textContent = `#${selIdx + 1}`;
+          pick.appendChild(pill);
+        }
+
+        // Unlimited selection — users can build 8P/4P libraries of any size
+        pick.addEventListener('click', () => {
+          const curIdx = eg.mazeIds.indexOf(item.id);
+          if (curIdx >= 0) {
+            eg.mazeIds.splice(curIdx, 1);
+          } else {
+            eg.mazeIds.push(item.id);
+          }
+          renderBody();
+        });
+
+        grid.appendChild(pick);
+      }
+      box.appendChild(grid);
+    }
+
+    const foot = document.createElement('div');
+    foot.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:4px;';
+    foot.appendChild(makeBtn(t('cancelBtn'), 'grey', () => {
+      state.editingGroup = null;
+      renderBody();
+    }, true));
+    foot.appendChild(makeBtn(t('saveGroupBtn'), 'blue', () => {
+      const cleanName = (eg.name || '').trim();
+      if (!cleanName) {
+        toast(t('errGroupName'), true);
+        nameInput.focus();
+        return;
+      }
+      const groups = loadGroups();
+      if (eg.id) {
+        const idx = groups.findIndex((g) => g.id === eg.id);
+        if (idx >= 0) {
+          groups[idx] = { ...groups[idx], name: cleanName, mazeIds: [...eg.mazeIds], updatedAt: new Date().toISOString() };
+        }
+      } else {
+        groups.unshift({
+          id: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: cleanName,
+          mazeIds: [...eg.mazeIds],
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      saveGroups(groups);
+      state.editingGroup = null;
+      renderBody();
+      toast(t('toastGroupSaved', cleanName));
+    }, true));
+
+    box.appendChild(foot);
+    bodyEl.appendChild(box);
+  }
+
+  function renderGroupView() {
+    const groups = loadGroups();
+    const grp = groups.find((g) => g.id === state.viewingGroupId);
+    if (!grp) {
+      state.viewingGroupId = null;
+      state.groupPickIds = [];
+      renderGroupsTab();
+      return;
+    }
+
+    const resolved = resolveGroupMazes(grp, loadLibrary());
+    const validIds = new Set(resolved.map((m) => m.id));
+    state.groupPickIds = state.groupPickIds.filter((id) => validIds.has(id));
+
+    const maxSlots = getEffectiveMaxSlots();
+    const randCount = Math.min(maxSlots, resolved.length);
+
+    const headerRow = document.createElement('div');
+    headerRow.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;';
+
+    const left = document.createElement('div');
+    left.style.cssText = 'display:flex;gap:8px;align-items:center;min-width:0;';
+    left.appendChild(makeBtn(t('backGroupsBtn'), 'grey', () => {
+      if (state.isBusy) return;
+      state.viewingGroupId = null;
+      state.groupPickIds = [];
+      renderBody();
+    }, true));
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'tt-m-name';
+    nameEl.textContent = grp.name || t('unnamed');
+
+    const badge = document.createElement('span');
+    badge.className = 'tt-m-badge' + (resolved.length === 0 ? ' tt-m-badge-empty' : '');
+    badge.textContent = t('groupMapsCount', resolved.length);
+    left.append(nameEl, badge);
+
+    const right = document.createElement('div');
+    right.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+    const loadSelBtn = makeBtn(t('loadSelectedBtn', state.groupPickIds.length), 'green', async () => {
+      if (state.isBusy || !state.groupPickIds.length) return;
+      state.isBusy = true;
+      loadSelBtn.disabled = true;
+      const origLabel = loadSelBtn.textContent;
+      const byId = new Map(resolved.map((m) => [m.id, m]));
+      const chosen = state.groupPickIds.map((id) => byId.get(id)).filter(Boolean);
+      try {
+        const res = await applyMapGroup(chosen, (msg) => {
+          loadSelBtn.textContent = msg;
+        });
+        toast(t('toastSelectedLoaded', grp.name, res.loadedCount));
+        state.groupPickIds = [];
+        renderBody();
+      } catch (e) {
+        loadSelBtn.disabled = false;
+        loadSelBtn.textContent = origLabel;
+        toast(t('toastFailed', e.message), true);
+      } finally {
+        state.isBusy = false;
+      }
+    }, true);
+    if (!state.groupPickIds.length) loadSelBtn.disabled = true;
+    right.appendChild(loadSelBtn);
+
+    if (randCount > 0) {
+      const randBtn = makeBtn(t('randomGroupBtn', randCount), 'blue', async () => {
+        if (state.isBusy) return;
+        state.isBusy = true;
+        randBtn.disabled = true;
+        const origLabel = randBtn.textContent;
+        const picked = pickRandomItems(resolved, randCount);
+        try {
+          const res = await applyMapGroup(picked, (msg) => {
+            randBtn.textContent = msg;
+          });
+          toast(t('toastRandomLoaded', grp.name, res.loadedCount));
+          renderBody();
+        } catch (e) {
+          randBtn.disabled = false;
+          randBtn.textContent = origLabel;
+          toast(t('toastFailed', e.message), true);
+        } finally {
+          state.isBusy = false;
+        }
+      }, true);
+      right.appendChild(randBtn);
+    }
+
+    if (state.groupPickIds.length) {
+      right.appendChild(makeBtn(t('clearSelBtn'), 'grey', () => {
+        if (state.isBusy) return;
+        state.groupPickIds = [];
+        renderBody();
+      }, true));
+    }
+
+    right.appendChild(makeBtn(t('editBtn'), 'grey', () => {
+      if (state.isBusy) return;
+      state.editingGroup = {
+        id: grp.id,
+        name: grp.name || '',
+        mazeIds: resolved.map((m) => m.id),
+      };
+      renderBody();
+    }, true));
+
+    headerRow.append(left, right);
+    bodyEl.appendChild(headerRow);
+
+    if (!resolved.length) {
+      const n = document.createElement('div');
+      n.className = 'tt-m-note';
+      n.textContent = t('groupEmptyHint');
+      bodyEl.appendChild(n);
+      return;
+    }
+
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12px;color:#5a6470;font-weight:600;';
+    hint.textContent = t('pickHint', maxSlots);
+    bodyEl.appendChild(hint);
+
+    const grid = document.createElement('div');
+    grid.className = 'tt-m-picker-grid';
+    grid.style.maxHeight = 'none';
+
+    for (const item of resolved) {
+      const pick = document.createElement('div');
+      const selIdx = state.groupPickIds.indexOf(item.id);
+      pick.className = 'tt-m-pick-item' + (selIdx >= 0 ? ' selected' : '');
+
+      pick.appendChild(createPreviewCanvas(item.data, 72, 46));
+
+      const info = document.createElement('div');
+      info.className = 'tt-m-info';
+      const displayName = item.name || t('unnamed');
+      const nm = document.createElement('div');
+      nm.className = 'tt-m-name';
+      nm.style.fontSize = '12px';
+      nm.textContent = displayName;
+      const dims = item.data?.tiles ? `${item.data.tiles.length}×${item.data.tiles[0]?.length || 0}` : '?';
+      const mt = document.createElement('div');
+      mt.className = 'tt-m-meta';
+      mt.style.fontSize = '11px';
+      mt.textContent = `${dims} • ${item.data?.tankSpawns?.length || 0}T`;
+
+      const row = document.createElement('div');
+      row.style.cssText = 'margin-top:4px;';
+      const isLoaded = state.sessionLoadedIds.has(item.id);
+      const useBtn = makeBtn(isLoaded ? t('loadedBtn') : t('useShortBtn'), isLoaded ? 'green' : 'blue', async (e) => {
+        e.stopPropagation();
+        if (state.isBusy) return;
+        state.isBusy = true;
+        useBtn.disabled = true;
+        useBtn.textContent = t('loadingBtn');
+        const targetVal = state.libTargetSlot || getDefaultTargetValue();
+        const requestedId = targetVal === '__NEW__' ? null : Number(targetVal);
+        try {
+          const result = await saveMazeToGame(requestedId, item.name, item.data);
+          state.sessionLoadedIds.add(item.id);
+          const nextLabel = advanceLibraryTargetBackwards(result.usedTargetId, result.createdMazeId);
+          renderBody();
+          if (result.usedTargetId === null) {
+            toast(t('toastAddedNew', displayName, nextLabel));
+          } else {
+            const usedSlotIdx = state.gameMazes.findIndex((m) => Number(m.mazeId) === Number(result.usedTargetId));
+            toast(t('toastLoadedSlot', displayName, (usedSlotIdx >= 0 ? usedSlotIdx + 1 : state.gameMazes.length), nextLabel));
+          }
+        } catch (err) {
+          useBtn.disabled = false;
+          useBtn.textContent = isLoaded ? t('loadedBtn') : t('useShortBtn');
+          toast(t('toastFailed', err.message), true);
+        } finally {
+          state.isBusy = false;
+        }
+      }, true);
+      useBtn.style.cssText = 'padding:2px 8px;font-size:11px;';
+      row.appendChild(useBtn);
+
+      info.append(nm, mt, row);
+      pick.appendChild(info);
+
+      if (selIdx >= 0) {
+        const pill = document.createElement('span');
+        pill.className = 'tt-m-order-pill';
+        pill.textContent = `#${selIdx + 1}`;
+        pick.appendChild(pill);
+      }
+
+      pick.addEventListener('click', () => {
+        if (state.isBusy) return;
+        const curIdx = state.groupPickIds.indexOf(item.id);
+        if (curIdx >= 0) {
+          state.groupPickIds.splice(curIdx, 1);
+        } else {
+          if (state.groupPickIds.length >= maxSlots) {
+            toast(t('groupLimitWarn', maxSlots), true);
+            return;
+          }
+          state.groupPickIds.push(item.id);
+        }
+        renderBody();
+      });
+
+      grid.appendChild(pick);
+    }
+
+    bodyEl.appendChild(grid);
+  }
+
+  function renderGroupsTab() {
+    if (state.editingGroup) {
+      renderGroupEditor();
+      return;
+    }
+    if (state.viewingGroupId) {
+      renderGroupView();
+      return;
+    }
+
+    const topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;';
+
+    const leftBtns = document.createElement('div');
+    leftBtns.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+    leftBtns.appendChild(makeBtn(t('newGroupBtn'), 'blue', () => {
+      state.editingGroup = { id: null, name: '', mazeIds: [] };
+      renderBody();
+    }, true));
+    leftBtns.appendChild(makeBtn(t('saveCurrentGroupBtn'), 'grey', startSaveCurrentAsGroup, true));
+
+    const clearBtn = makeBtn(t('clearInGameBtn'), 'red', () => runClearAllInGame(clearBtn), true);
+    topRow.append(leftBtns, clearBtn);
+    bodyEl.appendChild(topRow);
+
+    const groups = loadGroups();
+    if (!groups.length) {
+      const n = document.createElement('div');
+      n.className = 'tt-m-note';
+      n.textContent = t('groupsEmpty');
+      bodyEl.appendChild(n);
+      return;
+    }
+
+    const lib = loadLibrary();
+    const maxSlots = getEffectiveMaxSlots();
+
+    groups.forEach((grp, idx) => {
+      const resolved = resolveGroupMazes(grp, lib);
+      const isOverLimit = resolved.length > maxSlots;
+      const card = document.createElement('div');
+      card.className = 'tt-m-group-card';
+
+      const head = document.createElement('div');
+      head.className = 'tt-m-group-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'tt-m-name';
+      nameEl.textContent = grp.name || t('unnamed');
+
+      const badge = document.createElement('span');
+      badge.className = 'tt-m-badge' + (resolved.length === 0 ? ' tt-m-badge-empty' : '');
+      badge.textContent = t('groupMapsCount', resolved.length);
+      titleWrap.append(nameEl, badge);
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+      if (isOverLimit) {
+        actions.appendChild(makeBtn(t('openGroupBtn'), 'blue', () => {
+          if (state.isBusy) return;
+          state.viewingGroupId = grp.id;
+          state.groupPickIds = [];
+          renderBody();
+        }, true));
+
+        const randBtn = makeBtn(t('randomGroupBtn', maxSlots), 'green', async () => {
+          if (state.isBusy) return;
+          state.isBusy = true;
+          randBtn.disabled = true;
+          const origLabel = randBtn.textContent;
+          try {
+            const res = await applyMapGroup(pickRandomItems(resolved, maxSlots), (msg) => {
+              randBtn.textContent = msg;
+            });
+            toast(t('toastRandomLoaded', grp.name, res.loadedCount));
+            renderBody();
+          } catch (e) {
+            randBtn.disabled = false;
+            randBtn.textContent = origLabel;
+            toast(t('toastFailed', e.message), true);
+          } finally {
+            state.isBusy = false;
+          }
+        }, true);
+        actions.appendChild(randBtn);
+
+        const firstBtn = makeBtn(t('firstGroupBtn', maxSlots), 'grey', async () => {
+          if (state.isBusy) return;
+          state.isBusy = true;
+          firstBtn.disabled = true;
+          const origLabel = firstBtn.textContent;
+          try {
+            const res = await applyMapGroup(resolved.slice(0, maxSlots), (msg) => {
+              firstBtn.textContent = msg;
+            });
+            toast(t('toastGroupLoaded', grp.name, res.loadedCount));
+            renderBody();
+          } catch (e) {
+            firstBtn.disabled = false;
+            firstBtn.textContent = origLabel;
+            toast(t('toastFailed', e.message), true);
+          } finally {
+            state.isBusy = false;
+          }
+        }, true);
+        actions.appendChild(firstBtn);
+      } else {
+        const loadBtn = makeBtn(t('loadGroupBtn'), 'green', async () => {
+          if (state.isBusy) return;
+          state.isBusy = true;
+          loadBtn.disabled = true;
+          const origLabel = loadBtn.textContent;
+          try {
+            const res = await applyMapGroup(resolved, (msg) => {
+              loadBtn.textContent = msg;
+            });
+            if (res.truncated) {
+              toast(t('toastGroupPartialLimit', grp.name, res.loadedCount));
+            } else {
+              toast(t('toastGroupLoaded', grp.name, res.loadedCount));
+            }
+            renderBody();
+          } catch (e) {
+            loadBtn.disabled = false;
+            loadBtn.textContent = origLabel;
+            toast(t('toastFailed', e.message), true);
+          } finally {
+            state.isBusy = false;
+          }
+        }, true);
+        actions.appendChild(loadBtn);
+
+        if (resolved.length > 0) {
+          actions.appendChild(makeBtn(t('openShortBtn'), 'grey', () => {
+            if (state.isBusy) return;
+            state.viewingGroupId = grp.id;
+            state.groupPickIds = [];
+            renderBody();
+          }, true));
+        }
+      }
+
+      const editBtn = makeBtn(t('editBtn'), 'grey', () => {
+        if (state.isBusy) return;
+        state.editingGroup = {
+          id: grp.id,
+          name: grp.name || '',
+          mazeIds: resolved.map((m) => m.id),
+        };
+        renderBody();
+      }, true);
+
+      const delBtn = makeBtn(t('delete'), 'red', () => {
+        if (state.isBusy) return;
+        const cur = loadGroups();
+        cur.splice(idx, 1);
+        saveGroups(cur);
+        renderBody();
+        toast(t('toastGroupDeleted'));
+      }, true);
+
+      actions.append(editBtn, delBtn);
+      head.append(titleWrap, actions);
+      card.appendChild(head);
+
+      if (resolved.length) {
+        const thumbs = document.createElement('div');
+        thumbs.className = 'tt-m-thumbs-row';
+        const showCount = Math.min(resolved.length, 6);
+        for (let i = 0; i < showCount; i++) {
+          const wrap = createPreviewCanvas(resolved[i].data, 76, 48);
+          wrap.title = resolved[i].name || t('unnamed');
+          thumbs.appendChild(wrap);
+        }
+        if (resolved.length > showCount) {
+          const more = document.createElement('span');
+          more.className = 'tt-m-more-pill';
+          more.textContent = t('groupMoreBadge', resolved.length - showCount);
+          thumbs.appendChild(more);
+        }
+        card.appendChild(thumbs);
+      }
+
       bodyEl.appendChild(card);
     });
   }
@@ -1362,18 +2381,20 @@
     newOpt.textContent = t('addAsNew');
 
     if (canAppend) targetSelect.appendChild(newOpt);
-    for (const m of state.gameMazes) {
+    state.gameMazes.forEach((m, i) => {
       const opt = document.createElement('option');
       opt.value = String(m.mazeId);
-      opt.textContent = t('replaceOption', m.name || t('unnamed'), m.mazeId);
+      opt.textContent = t('replaceOption', i + 1, m.name || t('unnamed'), m.mazeId);
       targetSelect.appendChild(opt);
-    }
+    });
     if (!canAppend) targetSelect.appendChild(newOpt);
 
     const libOpt = document.createElement('option');
     libOpt.value = '__LIB__';
     libOpt.textContent = t('saveLibOnly');
     targetSelect.appendChild(libOpt);
+
+    targetSelect.value = getDefaultTargetValue();
 
     function tryPreview() {
       errText.style.display = 'none';
@@ -1424,10 +2445,12 @@
 
       try {
         const mazeId = target === '__NEW__' ? null : Number(target);
-        await saveMazeToGame(mazeId, finalName, data);
-        const refreshed = await tryInstantRefresh();
-        toast(refreshed ? t('toastImportedInstant', finalName) : t('toastImportedReopen', finalName));
-        if (!refreshed) {
+        const res = await saveMazeToGame(mazeId, finalName, data);
+        if (res.liveRefreshed) {
+          closeModal();
+          toast(t('toastImportedInstant', finalName));
+        } else {
+          toast(t('toastImportedReopen', finalName));
           state.activeTab = 'game';
           renderBody();
         }
