@@ -107,6 +107,6 @@ When TankTrouble's native editor is open, a single ultra-compact top bar replace
 ## Credits
 
 * **Invincible** — Creator & main developer.
-* **raxlyr** — Scope of ideas/features from his mod: Dark Mode, Round Auto-Rotate, and Library enhancements (search, sort, group filter, and target slot selection).
+* **raxlyr** — Reference from his mod files (rebuilt for this extension: Dark Mode, Round Auto-Rotate, and Library enhancements).
 
 Licensed under the [MIT License](LICENSE).
