@@ -112,6 +112,13 @@
       renamePrompt: 'Rename maze:',
       errEmptyMazeName: 'Please enter a maze name.',
       toastRenamed: (name) => `Renamed to "${name}"!`,
+      editLibBanner: (name) => `Editing Library Maze: "${name}" — Save updates My Library`,
+      newMazeBtn: '+ New Maze',
+      newLibBanner: 'Creating New Library Maze — Save adds to My Library',
+      toastLibCreated: (name) => `Added "${name}" to My Library!`,
+      toastLibEdited: (name) => `Saved changes to "${name}" in My Library!`,
+      errEmptyMazeEdit: 'Maze has no tiles. Add at least one tile before saving.',
+      errEditorUnavailable: 'Maze Creator editor is not ready. Please reopen Maze Creator.',
       confirmDeleteMaze: (name) => `Delete "${name}" from My Library? It will also be removed from groups.`,
       confirmDeleteGroup: (name) => `Delete group "${name}"? Its mazes will stay in My Library.`,
       jsonShort: '.JSON',
@@ -275,6 +282,13 @@
       renamePrompt: '重命名地图：',
       errEmptyMazeName: '请输入地图名称。',
       toastRenamed: (name) => `已重命名为“${name}”！`,
+      editLibBanner: (name) => `正在编辑地图库地图：“${name}” — 点击保存将更新地图库`,
+      newMazeBtn: '+ 新建地图',
+      newLibBanner: '正在新建地图库地图 — 点击保存将存入我的地图库',
+      toastLibCreated: (name) => `已将“${name}”添加到我的地图库！`,
+      toastLibEdited: (name) => `已保存“${name}”的修改到我的地图库！`,
+      errEmptyMazeEdit: '地图为空，请至少放置一个地块后再保存。',
+      errEditorUnavailable: '地图编辑器尚未就绪，请重新打开地图编辑器。',
       confirmDeleteMaze: (name) => `确定从地图库删除“${name}”吗？它也会从所属地图组中移除。`,
       confirmDeleteGroup: (name) => `确定删除地图组“${name}”吗？里面的地图仍会保留在地图库中。`,
       jsonShort: '.JSON',
@@ -437,6 +451,13 @@
       renamePrompt: 'Đổi tên map:',
       errEmptyMazeName: 'Vui lòng nhập tên map.',
       toastRenamed: (name) => `Đã đổi tên thành "${name}"!`,
+      editLibBanner: (name) => `Đang sửa map Thư viện: "${name}" — Lưu sẽ cập nhật Thư viện`,
+      newMazeBtn: '+ Map mới',
+      newLibBanner: 'Đang tạo map Thư viện mới — Lưu sẽ thêm vào Thư viện',
+      toastLibCreated: (name) => `Đã thêm "${name}" vào Thư viện!`,
+      toastLibEdited: (name) => `Đã lưu thay đổi cho "${name}" trong Thư viện!`,
+      errEmptyMazeEdit: 'Map chưa có ô nào. Hãy thêm ít nhất 1 ô trước khi lưu.',
+      errEditorUnavailable: 'Trình sửa map chưa sẵn sàng. Hãy mở lại Maze Creator.',
       confirmDeleteMaze: (name) => `Xóa "${name}" khỏi Thư viện? Map cũng sẽ bị gỡ khỏi các nhóm.`,
       confirmDeleteGroup: (name) => `Xóa nhóm "${name}"? Các map bên trong vẫn giữ nguyên ở Thư viện.`,
       jsonShort: '.JSON',
@@ -600,6 +621,13 @@
       renamePrompt: 'Новое название карты:',
       errEmptyMazeName: 'Введите название карты.',
       toastRenamed: (name) => `Переименовано в «${name}»!`,
+      editLibBanner: (name) => `Редактирование из Библиотеки: «${name}» — Сохранить обновит Библиотеку`,
+      newMazeBtn: '+ Новая карта',
+      newLibBanner: 'Создание новой карты для Библиотеки — Сохранить добавит в Библиотеку',
+      toastLibCreated: (name) => `«${name}» добавлена в Библиотеку!`,
+      toastLibEdited: (name) => `Изменения в «${name}» сохранены в Библиотеку!`,
+      errEmptyMazeEdit: 'На карте нет тайлов. Добавьте хотя бы один тайл перед сохранением.',
+      errEditorUnavailable: 'Редактор карт не готов. Переоткройте редактор карт.',
       confirmDeleteMaze: (name) => `Удалить «${name}» из Библиотеки? Карта также пропадёт из групп.`,
       confirmDeleteGroup: (name) => `Удалить группу «${name}»? Карты останутся в Библиотеке.`,
       jsonShort: '.JSON',
@@ -772,6 +800,7 @@
     librarySearch: '',
     librarySort: 'recent',
     libraryGroup: '',
+    libraryEditSession: null,
     isBusy: false,
   };
 
@@ -871,8 +900,9 @@
 
   function detectSlotLimit() {
     if (typeof state.slotLimit === 'number' && state.slotLimit > 0) return;
-    if (mazeCreatorOverlay && typeof mazeCreatorOverlay.maxCount === 'number' && mazeCreatorOverlay.maxCount > 0) {
-      state.slotLimit = mazeCreatorOverlay.maxCount;
+    const ov = getMazeCreatorOverlay();
+    if (ov && typeof ov.maxCount === 'number' && ov.maxCount > 0) {
+      state.slotLimit = ov.maxCount;
       return;
     }
     const txt = document.body ? document.body.innerText || '' : '';
@@ -1044,6 +1074,8 @@
       el.closest('#tt-maze-bar') ||
       el.closest('#tt-maze-backdrop') ||
       el.closest('#tt-lang-menu') ||
+      el.closest('#tt-dialog-backdrop') ||
+      el.closest('#tt-edit-banner') ||
       el.closest('#chat') ||
       el.closest('.chat') ||
       el.closest('[class*="chat"]')
@@ -1093,19 +1125,219 @@
       }
       if (!open) {
         closeLangMenu();
+        closeActiveDialog();
+        clearLibraryEditSession();
         if (state.modalOpen) closeModal();
       }
     }
   }
 
+  function getMazeCreatorOverlay() {
+    if (mazeCreatorOverlay && typeof mazeCreatorOverlay._loadMazes === 'function') {
+      return mazeCreatorOverlay;
+    }
+    try {
+      const candidate = window.__TT__?.tankTrouble?.MazeCreatorOverlay;
+      if (candidate && typeof candidate._loadMazes === 'function') {
+        mazeCreatorOverlay = candidate;
+        return mazeCreatorOverlay;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function refreshMazeCreatorInPlace() {
     try {
-      if (mazeCreatorOverlay && typeof mazeCreatorOverlay._loadMazes === 'function' && mazeCreatorOverlay.showing) {
-        mazeCreatorOverlay._loadMazes();
+      const overlay = getMazeCreatorOverlay();
+      if (overlay && typeof overlay._loadMazes === 'function' && overlay.showing) {
+        overlay._loadMazes();
         return true;
       }
     } catch (_) {}
     return false;
+  }
+
+  function hasAnyMazeTile(data) {
+    const tiles = data?.tiles;
+    if (!Array.isArray(tiles)) return false;
+    for (let x = 0; x < tiles.length; x++) {
+      const col = tiles[x];
+      if (!Array.isArray(col)) continue;
+      for (let y = 0; y < col.length; y++) {
+        if (col[y]?.[0] === 1) return true;
+      }
+    }
+    return false;
+  }
+
+  function hideEditBanner() {
+    if (editBannerTimer) {
+      clearTimeout(editBannerTimer);
+      editBannerTimer = null;
+    }
+    if (!editBannerEl) return;
+    editBannerEl.style.opacity = '0';
+    editBannerEl.style.display = 'none';
+  }
+
+  function showEditBannerOnce() {
+    if (!editBannerEl) return;
+    const sess = state.libraryEditSession;
+    if (!sess) {
+      hideEditBanner();
+      return;
+    }
+    if (editBannerTimer) {
+      clearTimeout(editBannerTimer);
+      editBannerTimer = null;
+    }
+    editBannerEl.textContent = sess.mode === 'create'
+      ? t('newLibBanner')
+      : t('editLibBanner', sess.name || t('unnamed'));
+    editBannerEl.style.display = 'block';
+    requestAnimationFrame(() => {
+      if (editBannerEl && state.libraryEditSession) {
+        editBannerEl.style.opacity = '1';
+      }
+    });
+    editBannerTimer = setTimeout(() => {
+      editBannerTimer = null;
+      if (!editBannerEl) return;
+      editBannerEl.style.opacity = '0';
+      editBannerTimer = setTimeout(() => {
+        editBannerTimer = null;
+        if (editBannerEl) editBannerEl.style.display = 'none';
+      }, 260);
+    }, 3200);
+  }
+
+  function updateEditBanner() {
+    if (!state.libraryEditSession) hideEditBanner();
+  }
+
+  function clearLibraryEditSession() {
+    hideEditBanner();
+    if (!state.libraryEditSession) return;
+    state.libraryEditSession = null;
+  }
+
+  function ensureOverlayEditHooks(overlay) {
+    if (!overlay || overlay.__ttLibEditHooked__) return;
+    overlay.__ttLibEditHooked__ = true;
+
+    const origSave = overlay._save;
+    if (typeof origSave === 'function') {
+      overlay._save = function () {
+        if (!state.libraryEditSession) {
+          return origSave.apply(this, arguments);
+        }
+        try {
+          const newData = this.model && typeof this.model.toData === 'function' ? this.model.toData() : null;
+          if (!hasAnyMazeTile(newData)) {
+            toast(t('errEmptyMazeEdit'), true);
+            return;
+          }
+          const rawName = (this.nameInput && typeof this.nameInput.val === 'function' ? this.nameInput.val() : '') || '';
+          const isCreate = state.libraryEditSession.mode === 'create';
+          const fallbackName = isCreate ? 'Untitled' : (state.libraryEditSession.name || 'Untitled');
+          const cleanName = (rawName.trim() || fallbackName).slice(0, MAX_NAME_LENGTH);
+          const editId = state.libraryEditSession.id;
+          const clonedNewData = JSON.parse(JSON.stringify(newData));
+
+          if (isCreate) {
+            const lib = loadLibrary();
+            const newId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            lib.unshift({
+              id: newId,
+              name: cleanName,
+              savedAt: new Date().toISOString(),
+              data: clonedNewData,
+            });
+            saveLibrary(lib);
+          } else {
+            const lib = loadLibrary();
+            const found = lib.find((m) => m.id === editId);
+            if (found) {
+              found.name = cleanName;
+              found.data = clonedNewData;
+              saveLibrary(lib);
+            } else {
+              ensureInLibrary(cleanName, clonedNewData);
+            }
+          }
+
+          clearLibraryEditSession();
+          if (typeof this._stopPendingSave === 'function') this._stopPendingSave();
+          if (typeof this._showList === 'function') this._showList();
+          openModal('library');
+          toast(isCreate ? t('toastLibCreated', cleanName) : t('toastLibEdited', cleanName));
+        } catch (e) {
+          toast(t('toastFailed', e.message), true);
+        }
+      };
+    }
+
+    const origCancel = overlay._cancelEditing;
+    if (typeof origCancel === 'function') {
+      overlay._cancelEditing = function () {
+        if (!state.libraryEditSession) {
+          return origCancel.apply(this, arguments);
+        }
+        clearLibraryEditSession();
+        if (typeof this._stopPendingSave === 'function') this._stopPendingSave();
+        if (typeof this._showList === 'function') this._showList();
+        openModal('library');
+      };
+    }
+
+    const origHide = overlay.hide;
+    if (typeof origHide === 'function') {
+      overlay.hide = function () {
+        clearLibraryEditSession();
+        return origHide.apply(this, arguments);
+      };
+    }
+  }
+
+  function openLibraryMazeInEditor(item) {
+    const overlay = getMazeCreatorOverlay();
+    if (!overlay || !overlay.showing || typeof overlay._showEditor !== 'function') {
+      toast(t('errEditorUnavailable'), true);
+      return;
+    }
+    ensureOverlayEditHooks(overlay);
+    const clonedData = JSON.parse(JSON.stringify(item.data));
+    state.libraryEditSession = { mode: 'edit', id: item.id, name: item.name || 'Untitled' };
+    closeModal();
+    showEditBannerOnce();
+    try {
+      overlay._showEditor({
+        mazeId: null,
+        name: item.name || '',
+        data: clonedData,
+      });
+    } catch (e) {
+      clearLibraryEditSession();
+      toast(t('toastFailed', e.message), true);
+    }
+  }
+
+  function createNewLibraryMazeInEditor() {
+    const overlay = getMazeCreatorOverlay();
+    if (!overlay || !overlay.showing || typeof overlay._showEditor !== 'function') {
+      toast(t('errEditorUnavailable'), true);
+      return;
+    }
+    ensureOverlayEditHooks(overlay);
+    state.libraryEditSession = { mode: 'create', id: null, name: '' };
+    closeModal();
+    showEditBannerOnce();
+    try {
+      overlay._showEditor(null);
+    } catch (e) {
+      clearLibraryEditSession();
+      toast(t('toastFailed', e.message), true);
+    }
   }
 
   // --- Helpers: Base64, Library & Groups storage, Validation ---
@@ -1262,8 +1494,9 @@
 
   function detectPlayerId() {
     try {
-      if (mazeCreatorOverlay && mazeCreatorOverlay.playerId) {
-        setActivePlayerId(mazeCreatorOverlay.playerId);
+      const ov = getMazeCreatorOverlay();
+      if (ov && ov.playerId) {
+        setActivePlayerId(ov.playerId);
         return state.playerId;
       }
       if (window.Users && typeof window.Users.getAuthenticatedPlayerIds === 'function') {
@@ -1617,7 +1850,7 @@
       const backup = getSlotBackup(pid);
       if (!backup) throw new Error(t('rotNoBackup'));
       const dt = new Date(backup.savedAt).toLocaleString();
-      if (!confirm(t('rotConfirmRestore', backup.mazes.length, dt))) return;
+      if (!(await showDialog({ title: t('rotRestoreBtn'), message: t('rotConfirmRestore', backup.mazes.length, dt), confirmText: t('rotRestoreBtn'), confirmVariant: 'blue' }))) return;
       await applyMapGroup(backup.mazes);
       rotation.statusKey = 'rotStatusRestored';
       rotation.statusArg = null;
@@ -1820,14 +2053,14 @@
       await navigator.clipboard.writeText(str);
       toast(msg || t('toastCopied', ''));
     } catch (_) {
-      prompt(t('promptCopy'), str);
+      await showDialog({ title: t('copyCode'), message: t('promptCopy'), inputValue: str, maxLength: null, confirmText: 'OK', confirmVariant: 'blue' });
     }
   }
 
   // --- UI ---
   let barEl, barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barThemeBtn, barLangBtn;
   let backdropEl, titleEl, refreshBtn, modalThemeBtn, modalLangBtn, bodyEl, toastEl, creditPrefixEl;
-  let langMenuEl = null, langMenuAnchor = null;
+  let langMenuEl = null, langMenuAnchor = null, activeDialogCancel = null, editBannerEl = null, editBannerTimer = null;
   let tabBtns = {};
 
   function toast(msg, isErr = false) {
@@ -1859,6 +2092,7 @@
     if (tabBtns.library) tabBtns.library.textContent = t('tabLibrary');
     if (tabBtns.groups) tabBtns.groups.textContent = t('tabGroups');
     if (tabBtns.import) tabBtns.import.textContent = t('tabImport');
+    updateEditBanner();
   }
 
   function injectStyles() {
@@ -2250,6 +2484,47 @@
       .tt-lang-opt-code {
         font-size: 11px; opacity: 0.78; font-weight: 800;
       }
+
+      /* TankTrouble-styled Custom Dialog (Rename / Confirm) */
+      #tt-maze-toast { z-index: 100040; }
+      #tt-dialog-backdrop {
+        position: fixed; inset: 0; z-index: 100030;
+        background: var(--tt-backdrop);
+        display: flex; align-items: center; justify-content: center;
+        font-family: var(--tt-body-font); color: var(--tt-text);
+      }
+      #tt-dialog-backdrop button {
+        margin: 0; line-height: 1.2; text-transform: none; letter-spacing: 0.2px;
+      }
+      #tt-dialog-box {
+        width: min(410px, 90vw);
+        background: var(--tt-modal-bg); border: 4px solid var(--tt-modal-border);
+        border-radius: 12px; overflow: hidden;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58);
+      }
+      .tt-dialog-body {
+        padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+      }
+      .tt-dialog-msg {
+        font-size: 13px; line-height: 1.5; font-weight: 700; color: var(--tt-text);
+      }
+      .tt-dialog-actions {
+        display: flex; justify-content: flex-end; gap: 8px;
+      }
+
+      /* Brief auto-dismissing Library-Edit notice (shown once, then fades out) */
+      #tt-edit-banner {
+        position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+        z-index: 99997; display: none;
+        padding: 5px 14px; border-radius: 8px;
+        background: linear-gradient(180deg, #34b857 0%, #208c3d 100%);
+        border: 2px solid #176c2e; color: #ffffff;
+        font-family: var(--tt-ui-font); font-size: 12px; font-weight: 800;
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+        white-space: nowrap; pointer-events: none;
+        opacity: 0; transition: opacity 0.25s ease;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -2336,9 +2611,112 @@
     langMenuAnchor = anchorBtn;
   }
 
+  function closeActiveDialog() {
+    if (typeof activeDialogCancel === 'function') {
+      const fn = activeDialogCancel;
+      activeDialogCancel = null;
+      fn();
+    }
+  }
+
+  function showDialog({
+    title,
+    message = '',
+    inputValue = null,
+    maxLength = MAX_NAME_LENGTH,
+    confirmText,
+    confirmVariant = 'blue',
+  }) {
+    closeActiveDialog();
+    return new Promise((resolve) => {
+      closeLangMenu();
+      const overlay = document.createElement('div');
+      overlay.id = 'tt-dialog-backdrop';
+
+      const box = document.createElement('div');
+      box.id = 'tt-dialog-box';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+
+      const head = document.createElement('div');
+      head.className = 'tt-m-header';
+      const titleNode = document.createElement('div');
+      titleNode.className = 'tt-m-title';
+      titleNode.style.fontSize = '15px';
+      titleNode.textContent = title;
+      head.appendChild(titleNode);
+
+      const body = document.createElement('div');
+      body.className = 'tt-dialog-body';
+
+      if (message) {
+        const msgEl = document.createElement('div');
+        msgEl.className = 'tt-dialog-msg';
+        msgEl.textContent = message;
+        body.appendChild(msgEl);
+      }
+
+      let inputEl = null;
+      if (inputValue !== null) {
+        inputEl = document.createElement('input');
+        inputEl.className = 'tt-m-input';
+        inputEl.value = inputValue;
+        if (typeof maxLength === 'number' && maxLength > 0) inputEl.maxLength = maxLength;
+        inputEl.placeholder = t('namePlaceholder');
+        body.appendChild(inputEl);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'tt-dialog-actions';
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        activeDialogCancel = null;
+        document.removeEventListener('keydown', onKey, true);
+        overlay.remove();
+        resolve(val);
+      };
+
+      activeDialogCancel = () => done(inputEl ? null : false);
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          done(inputEl ? null : false);
+        } else if (e.key === 'Enter' && inputEl) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          done(inputEl.value);
+        }
+      };
+
+      actions.appendChild(makeBtn(t('cancelBtn'), 'grey', () => done(inputEl ? null : false), true));
+      actions.appendChild(makeBtn(confirmText, confirmVariant, () => done(inputEl ? inputEl.value : true), true));
+
+      body.appendChild(actions);
+      box.append(head, body);
+      overlay.appendChild(box);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) done(inputEl ? null : false);
+      });
+
+      document.body.appendChild(overlay);
+      document.addEventListener('keydown', onKey, true);
+
+      if (inputEl) {
+        inputEl.focus();
+        inputEl.select();
+      }
+    });
+  }
+
   function closeModal() {
     if (state.isBusy) return;
     closeLangMenu();
+    closeActiveDialog();
     state.modalOpen = false;
     state.editingGroup = null;
     state.viewingGroupId = null;
@@ -2459,6 +2837,10 @@
     langMenuEl.setAttribute('role', 'menu');
     document.body.appendChild(langMenuEl);
 
+    editBannerEl = document.createElement('div');
+    editBannerEl.id = 'tt-edit-banner';
+    document.body.appendChild(editBannerEl);
+
     toastEl = document.createElement('div');
     toastEl.id = 'tt-maze-toast';
     document.body.appendChild(toastEl);
@@ -2505,7 +2887,7 @@
 
   async function runClearAllInGame(triggerBtn) {
     if (state.isBusy) return;
-    if (!confirm(t('confirmClearAll'))) return;
+    if (!(await showDialog({ title: t('clearAllBtn'), message: t('confirmClearAll'), confirmText: t('clearAllBtn'), confirmVariant: 'red' }))) return;
     state.isBusy = true;
     const origText = triggerBtn.textContent;
     triggerBtn.disabled = true;
@@ -2667,6 +3049,11 @@
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
     slotStrip.appendChild(spacer);
+
+    slotStrip.appendChild(makeBtn(t('newMazeBtn'), 'green', () => {
+      if (state.isBusy) return;
+      createNewLibraryMazeInEditor();
+    }, true));
 
     slotStrip.appendChild(makeBtn(t('exportAll'), 'grey', () => {
       downloadJson(`tt-maze-library-${Date.now()}.json`, {
@@ -2878,8 +3265,18 @@
         toast(t('toastJsonDown'));
       }, true));
 
-      actions.appendChild(makeBtn(t('renameBtn'), 'grey', () => {
-        const val = prompt(t('renamePrompt'), item.name || '');
+      actions.appendChild(makeBtn(t('editBtn'), 'grey', () => {
+        if (state.isBusy) return;
+        openLibraryMazeInEditor(item);
+      }, true));
+
+      actions.appendChild(makeBtn(t('renameBtn'), 'grey', async () => {
+        const val = await showDialog({
+          title: t('renameBtn'),
+          inputValue: item.name || '',
+          confirmText: t('renameBtn'),
+          confirmVariant: 'blue',
+        });
         if (val === null) return;
         const clean = val.trim().slice(0, MAX_NAME_LENGTH);
         if (!clean) {
@@ -2895,8 +3292,8 @@
         toast(t('toastRenamed', clean));
       }, true));
 
-      actions.appendChild(makeBtn(t('delete'), 'red', () => {
-        if (!confirm(t('confirmDeleteMaze', displayName))) return;
+      actions.appendChild(makeBtn(t('delete'), 'red', async () => {
+        if (!(await showDialog({ title: t('delete'), message: t('confirmDeleteMaze', displayName), confirmText: t('delete'), confirmVariant: 'red' }))) return;
         const cur = loadLibrary();
         const delIdx = cur.findIndex((m) => m.id === item.id);
         if (delIdx < 0) return;
@@ -3468,9 +3865,9 @@
         renderBody();
       }, true));
 
-      actions.appendChild(makeBtn(t('delete'), 'red', () => {
+      actions.appendChild(makeBtn(t('delete'), 'red', async () => {
         if (state.isBusy) return;
-        if (!confirm(t('confirmDeleteGroup', grp.name || t('unnamed')))) return;
+        if (!(await showDialog({ title: t('delete'), message: t('confirmDeleteGroup', grp.name || t('unnamed')), confirmText: t('delete'), confirmVariant: 'red' }))) return;
         const cur = loadGroups();
         cur.splice(idx, 1);
         saveGroups(cur);
