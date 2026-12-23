@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TankTrouble Maze Import/Export",
   "version": "2.0.0",
-  "description": "Export, import, share codes, dark mode, auto-rotate & local library for TankTrouble Maze Creator (EN / 中文 / VI / RU).",
+  "description": "Export, import, create & edit library mazes, dark mode, auto-rotate & groups for TankTrouble (EN / 中文 / VI / RU).",
   "author": "Invincible",
   "homepage_url": "https://github.com/invincibletanktrouble/TankTroubleMazeImportExport",
   "icons": {
