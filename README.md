@@ -1,16 +1,17 @@
 # TankTrouble Maze Import/Export
 
-Export, import, share codes, manage an unlimited local maze library, organize presets, and auto-rotate maps in **TankTrouble Maze Creator** — built in TankTrouble's native beveled UI style with **Light** and **Dark** themes.
+Export, import, share codes, create and edit mazes directly in your local library, organize presets, and auto-rotate maps in **TankTrouble Maze Creator** — built in TankTrouble's native beveled UI style with **Light** and **Dark** themes.
 
 * **Version:** `2.0.0`
 * **Languages:** English (`EN`) • 中文 (`ZH`) • Tiếng Việt (`VI`) • Русский (`RU`)
 * **Author:** [Invincible](https://github.com/invincibletanktrouble/TankTroubleMazeImportExport)
 
 ---
+
 ## Screenshots
 
 <p align="center">
-  <img width="760" alt="My Library & Auto-Rotate" src="https://github.com/user-attachments/assets/08fc29a5-8b09-4bd7-87ea-e56150737a84" />
+  <img width="760" alt="My Library & Auto-Rotate" src="https://github.com/user-attachments/assets/0d1ec22d-18c3-46da-a0e1-e13dd7414d2d" />
 </p>
 <p align="center">
   <img width="48%" alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
@@ -20,8 +21,6 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 ## Features (v2.0.0)
 
 ### Export & Import
-
-
 
 * **Share Codes (`TTMAZE1:...`):** Copy compact share codes or download individual `.json` files for any maze.
 * **Live Import Preview:** Load a `.json` / `.txt` file or paste a share code / raw JSON to preview the rendered map, dimensions, tank count, and crate count before importing.
@@ -35,10 +34,12 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 
 ### Unlimited Local Library (`My Library`)
 
+* **Create & Edit Without Using Slots:** Use **`+ New Maze`** to create a new library maze in TankTrouble's native editor, or **`Edit`** on any library card to modify an existing one directly in `localStorage` without touching in-game slots.
 * **Round Auto-Rotate:** Pinned at the top of **My Library** once you have at least one Map Group.
 * **Target Slot Chips:** Quickly pick **`+ New Slot`**, **`#1`**, **`#2`**, etc. When all slots are full, the target automatically steps backwards after each load.
 * **Search, Sort & Filter:** Instant live search, sort by **Newest First** or **Name A–Z**, and filter by any Map Group.
-* **Manage & Back Up:** Load maps with session status (`Loaded ✓`), **Copy Code**, download **`.JSON`**, **Rename**, **Delete** (with confirmation), plus full Library & Groups backup (**Export All** / **Restore File**).
+* **Manage & Back Up:** Load maps with session status (`Loaded ✓`), **Copy Code**, download **`.JSON`**, **Rename**, **Delete**, plus full Library & Groups backup (**Export All** / **Restore File**).
+* **Custom TankTrouble Dialogs:** Rename, delete, clear, and restore actions use custom themed dialogs instead of native browser popups.
 
 ### Map Groups (`Map Groups`)
 
@@ -64,9 +65,8 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 ## Installation (Chrome / Brave / Edge)
 
 1. Download or clone this repository:
-
    ```bash
-   git clone https://github.com/invincibletanktrouble/TankTroubleMazeImportExport.git
+   git clone [https://github.com/invincibletanktrouble/TankTroubleMazeImportExport.git](https://github.com/invincibletanktrouble/TankTroubleMazeImportExport.git)
    ```
 2. Open `chrome://extensions`, `brave://extensions`, or `edge://extensions`.
 3. Enable **Developer mode** (top-right toggle).
@@ -89,4 +89,4 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 ## Credits
 
 * **Invincible** — Creator & main developer.
-* **raxlyr** — Dark Mode, Round Auto-Rotate, and Library feature ideas.
+* **raxlyr** — Scope of ideas/features from his mod: Dark Mode, Round Auto-Rotate, and Library enhancements (search, sort, group filter, and target slot selection).
