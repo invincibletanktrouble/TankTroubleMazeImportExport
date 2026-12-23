@@ -25,11 +25,16 @@
     }
   } catch (_) {}
 
-  const VERSION = '1.3.1';
+  const VERSION = '2.0.0';
   const REPO_URL = 'https://github.com/invincibletanktrouble/TankTroubleMazeImportExport';
+
+  // Original storage keys preserved for seamless v1.x -> v2.0 upgrade
   const LIBRARY_KEY = 'tt_custom_maze_vault_v1';
   const GROUPS_KEY = 'tt_custom_maze_groups_v1';
   const LANG_KEY = 'tt_maze_lang_v1';
+  const THEME_KEY = 'tt_maze_theme_v1';
+  const ROTATION_SETTINGS_KEY = 'tt_maze_rotation_settings_v1';
+  const SLOT_BACKUP_PREFIX = 'tt_custom_maze_slot_backup_v1:';
   const CODE_PREFIX = 'TTMAZE1:';
 
   // Exact TankTrouble CUSTOM_MAZE constants
@@ -46,10 +51,24 @@
   const THUMBNAIL_MARGIN = 0.25;
   const MAX_NAME_LENGTH = 24;
   const PREMIUM_MAX_SLOTS = 20;
+  const ROTATION_SLOT_COUNT = 3;
+  const ROTATION_COOLDOWN_MS = 8000;
+
+  const LANG_ORDER = ['en', 'zh', 'vi', 'ru'];
+  const LANG_OPTIONS = [
+    { code: 'en', short: 'EN', label: 'English' },
+    { code: 'zh', short: '中文', label: '中文' },
+    { code: 'vi', short: 'VI', label: 'Tiếng Việt' },
+    { code: 'ru', short: 'RU', label: 'Русский' },
+  ];
 
   const I18N = {
     en: {
-      langBtn: '中文',
+      langBtn: 'EN',
+      langTooltip: 'Switch Language (EN / 中文 / Tiếng Việt / Русский)',
+      themeDark: 'Dark',
+      themeLight: 'Light',
+      themeTooltip: 'Toggle Dark / Light Theme',
       barExport: 'Export Mazes',
       barImport: 'Import Maze',
       barLibrary: (n) => `My Library (${n})`,
@@ -66,26 +85,40 @@
       backupAll: 'Backup All',
       saveAsGroup: 'Save as Group',
       clearAllBtn: 'Clear All',
+      confirmClearAll: 'Clear all current in-game mazes? They will be backed up to My Library first.',
       unnamed: '(Unnamed)',
       sizeMeta: (dims, tanks, crates) =>
         `Size: ${dims} • ${tanks} Tank${tanks === 1 ? '' : 's'} • ${crates} Crate${crates === 1 ? '' : 's'}`,
       copyCode: 'Copy Code',
       downloadJson: 'Download .JSON',
       saveToLib: 'Save to Library',
-      replaceInGame: 'Next target:',
+      replaceInGame: 'Target slot:',
+      slotChip: (num, name) => `#${num} ${name}`,
+      slotFreeChip: '+ New Slot',
       slotOption: (num, name, id) => `Slot ${num}: ${name} (#${id})`,
       addAsNew: '+ Add as New Maze (free slot)',
       exportAll: 'Export All',
       restoreFile: 'Restore File',
+      searchPlaceholder: 'Search library...',
+      sortRecent: 'Newest First',
+      sortName: 'Name A–Z',
+      allGroupsOpt: 'All Groups',
+      noSearchMatches: 'No mazes match your search or group filter.',
       libEmpty: 'Your library is empty. Save mazes from "In-Game Mazes" or add them via "Import Maze".',
       useInGame: 'Use in Game',
       loadingBtn: 'Loading...',
       loadedBtn: 'Loaded ✓',
+      renameBtn: 'Rename',
+      renamePrompt: 'Rename maze:',
+      errEmptyMazeName: 'Please enter a maze name.',
+      toastRenamed: (name) => `Renamed to "${name}"!`,
+      confirmDeleteMaze: (name) => `Delete "${name}" from My Library? It will also be removed from groups.`,
+      confirmDeleteGroup: (name) => `Delete group "${name}"? Its mazes will stay in My Library.`,
       jsonShort: '.JSON',
       delete: 'Delete',
       newGroupBtn: '+ New Group',
       saveCurrentGroupBtn: 'Save Current In-Game',
-      clearInGameBtn: 'Clear In-Game (0 Maps)',
+      clearInGameBtn: 'Clear In-Game',
       groupsEmpty: 'No Map Groups yet. Create presets like "2P Maps", "8P Maps", or an "Empty" group to swap all slots in 1 click!',
       groupMapsCount: (n) => (n === 0 ? 'Empty (0 Maps)' : `${n} Map${n === 1 ? '' : 's'}`),
       groupMoreBadge: (n) => `+${n} more`,
@@ -111,6 +144,32 @@
       saveGroupBtn: 'Save Group',
       cancelBtn: 'Cancel',
       groupLimitWarn: (max) => `Limit reached: your account supports up to ${max} in-game map(s).`,
+      rotTitle: 'Round Auto-Rotate',
+      rotBadgeOn: 'ON',
+      rotBadgeOff: 'OFF',
+      rotPoolLabel: 'Pool:',
+      rotAllGroups: 'All Groups',
+      rotNoMatchingGroups: 'No matching groups',
+      rotShuffleBtn: 'Shuffle 3 Now',
+      rotEnableBtn: 'Enable Auto-Rotate',
+      rotDisableBtn: 'Stop Auto-Rotate',
+      rotRestoreBtn: 'Restore Original Slots',
+      rotStatusOff: 'Swaps 3 random maps automatically at each round countdown.',
+      rotStatusWaiting: 'Listening for next round countdown...',
+      rotStatusUpdating: (g) => `Swapping slots from "${g}"...`,
+      rotStatusLoaded: 'Loaded 3 random maps.',
+      rotStatusStopped: (msg) => `Stopped: ${msg}`,
+      rotStatusRestored: 'Original slots restored.',
+      rotLastLoaded: (g, names) => (g ? `Last (${g}): ${names}` : `Last: ${names}`),
+      rotNeed3Mazes: 'Pick groups with at least 3 distinct library mazes.',
+      rotNeed3Slots: 'Could not confirm at least 3 maze slots on this account.',
+      rotPlayerChanged: 'Account changed — Auto-Rotate stopped.',
+      rotNoBackup: 'No original-slot backup found for this account.',
+      rotConfirmRestore: (n, dt) => `Restore ${n} original slot(s) backed up on ${dt}? Current in-game slots will be replaced.`,
+      rotEnabledToast: 'Auto-Rotate enabled! Original slots backed up locally.',
+      rotDisabledToast: 'Auto-Rotate stopped.',
+      rotRandomDoneToast: 'Shuffled 3 random maps into slots!',
+      rotRestoredToast: 'Restored original in-game slots!',
       progressBackup: 'Backing up...',
       progressLoading: (i, total) => `Loading ${i}/${total}...`,
       progressClearing: (i, total) => `Clearing ${i}/${total}...`,
@@ -169,7 +228,11 @@
       promptCopy: 'Copy share code:',
     },
     zh: {
-      langBtn: 'EN',
+      langBtn: '中文',
+      langTooltip: '切换语言 (EN / 中文 / Tiếng Việt / Русский)',
+      themeDark: '深色',
+      themeLight: '浅色',
+      themeTooltip: '切换深色 / 浅色主题',
       barExport: '导出地图',
       barImport: '导入地图',
       barLibrary: (n) => `我的地图库 (${n})`,
@@ -186,25 +249,39 @@
       backupAll: '全部备份',
       saveAsGroup: '存为地图组',
       clearAllBtn: '清空全部',
+      confirmClearAll: '确定清空当前所有游戏内地图吗？清空前会自动备份到地图库。',
       unnamed: '（未命名）',
       sizeMeta: (dims, tanks, crates) => `尺寸: ${dims} • ${tanks} 坦克 • ${crates} 武器箱`,
       copyCode: '复制代码',
       downloadJson: '下载 .JSON',
       saveToLib: '存入地图库',
       replaceInGame: '目标槽位：',
+      slotChip: (num, name) => `#${num} ${name}`,
+      slotFreeChip: '+ 空槽位',
       slotOption: (num, name, id) => `槽位 ${num}: ${name} (#${id})`,
       addAsNew: '+ 新建地图（空位）',
       exportAll: '导出全部',
       restoreFile: '导入备份',
+      searchPlaceholder: '搜索地图库...',
+      sortRecent: '最新添加',
+      sortName: '名称 A–Z',
+      allGroupsOpt: '全部地图组',
+      noSearchMatches: '没有符合搜索或筛选条件的地图。',
       libEmpty: '地图库为空。请从“游戏内地图”保存，或通过“导入地图”添加。',
       useInGame: '载入到游戏',
       loadingBtn: '载入中...',
       loadedBtn: '已载入 ✓',
+      renameBtn: '重命名',
+      renamePrompt: '重命名地图：',
+      errEmptyMazeName: '请输入地图名称。',
+      toastRenamed: (name) => `已重命名为“${name}”！`,
+      confirmDeleteMaze: (name) => `确定从地图库删除“${name}”吗？它也会从所属地图组中移除。`,
+      confirmDeleteGroup: (name) => `确定删除地图组“${name}”吗？里面的地图仍会保留在地图库中。`,
       jsonShort: '.JSON',
       delete: '删除',
       newGroupBtn: '+ 新建地图组',
       saveCurrentGroupBtn: '保存当前游戏地图',
-      clearInGameBtn: '清空游戏地图 (0张)',
+      clearInGameBtn: '清空游戏地图',
       groupsEmpty: '暂无地图组。可创建“2P地图”、“8P地图”或“空地图组”，实现一键批量替换！',
       groupMapsCount: (n) => (n === 0 ? '空组 (0 张地图)' : `${n} 张地图`),
       groupMoreBadge: (n) => `+${n} 张`,
@@ -230,6 +307,32 @@
       saveGroupBtn: '保存地图组',
       cancelBtn: '取消',
       groupLimitWarn: (max) => `已达上限：当前账号最多支持 ${max} 张游戏内地图。`,
+      rotTitle: '回合自动轮换',
+      rotBadgeOn: '开启',
+      rotBadgeOff: '关闭',
+      rotPoolLabel: '抽取范围：',
+      rotAllGroups: '全部地图组',
+      rotNoMatchingGroups: '无匹配分组',
+      rotShuffleBtn: '立即随机 3 张',
+      rotEnableBtn: '开启自动轮换',
+      rotDisableBtn: '停止自动轮换',
+      rotRestoreBtn: '恢复原始槽位',
+      rotStatusOff: '每回合开始倒计时自动随机更换 3 张地图。',
+      rotStatusWaiting: '正在等待下一回合倒计时...',
+      rotStatusUpdating: (g) => `正在从“${g}”更新槽位...`,
+      rotStatusLoaded: '已载入 3 张随机地图。',
+      rotStatusStopped: (msg) => `已停止：${msg}`,
+      rotStatusRestored: '已恢复原始槽位。',
+      rotLastLoaded: (g, names) => (g ? `上次 (${g})：${names}` : `上次：${names}`),
+      rotNeed3Mazes: '请选择至少包含 3 张不同地图的分组。',
+      rotNeed3Slots: '无法确认当前账号拥有至少 3 个地图槽位。',
+      rotPlayerChanged: '检测到账号切换，已停止自动轮换。',
+      rotNoBackup: '未找到当前账号的原始槽位备份。',
+      rotConfirmRestore: (n, dt) => `确定恢复备份于 ${dt} 的 ${n} 张原始槽位地图吗？当前游戏槽位将被替换。`,
+      rotEnabledToast: '自动轮换已开启！原槽位已自动备份到本地。',
+      rotDisabledToast: '自动轮换已停止。',
+      rotRandomDoneToast: '已随机载入 3 张地图！',
+      rotRestoredToast: '已恢复原始游戏槽位！',
       progressBackup: '正在备份...',
       progressLoading: (i, total) => `载入中 ${i}/${total}...`,
       progressClearing: (i, total) => `清理中 ${i}/${total}...`,
@@ -286,18 +389,370 @@
       toastNoGameToSave: '当前游戏内没有可保存的地图。',
       promptCopy: '复制分享码：',
     },
+    vi: {
+      langBtn: 'VI',
+      langTooltip: 'Đổi ngôn ngữ (EN / 中文 / Tiếng Việt / Русский)',
+      themeDark: 'Tối',
+      themeLight: 'Sáng',
+      themeTooltip: 'Chuyển giao diện Tối / Sáng',
+      barExport: 'Xuất Map',
+      barImport: 'Nhập Map',
+      barLibrary: (n) => `Thư viện (${n})`,
+      barGroups: (n) => `Nhóm (${n})`,
+      title: 'Maze Creator — Xuất / Nhập',
+      refresh: 'Làm mới',
+      tabGame: 'Map trong game',
+      tabLibrary: 'Thư viện Map',
+      tabGroups: 'Nhóm Map',
+      tabImport: 'Nhập Map',
+      noGameMazes: 'Chưa tải được map trong game. Hãy bấm "Làm mới" hoặc nạp một Nhóm Map.',
+      currentGameMazes: (n, max) =>
+        max ? `${n} / ${max} map trong game` : `${n} map hiện tại trong game`,
+      backupAll: 'Sao lưu tất cả',
+      saveAsGroup: 'Lưu thành Nhóm',
+      clearAllBtn: 'Xóa hết',
+      confirmClearAll: 'Xóa tất cả map trong game? Map sẽ được tự động sao lưu vào Thư viện trước.',
+      unnamed: '(Chưa đặt tên)',
+      sizeMeta: (dims, tanks, crates) => `Kích thước: ${dims} • ${tanks} Xe tăng • ${crates} Hộp`,
+      copyCode: 'Sao chép mã',
+      downloadJson: 'Tải .JSON',
+      saveToLib: 'Lưu vào Thư viện',
+      replaceInGame: 'Ô nạp vào:',
+      slotChip: (num, name) => `#${num} ${name}`,
+      slotFreeChip: '+ Ô trống',
+      slotOption: (num, name, id) => `Ô ${num}: ${name} (#${id})`,
+      addAsNew: '+ Thêm map mới (ô trống)',
+      exportAll: 'Xuất tất cả',
+      restoreFile: 'Khôi phục file',
+      searchPlaceholder: 'Tìm kiếm map...',
+      sortRecent: 'Mới nhất',
+      sortName: 'Tên A–Z',
+      allGroupsOpt: 'Tất cả nhóm',
+      noSearchMatches: 'Không tìm thấy map phù hợp.',
+      libEmpty: 'Thư viện đang trống. Lưu từ "Map trong game" hoặc thêm qua "Nhập Map".',
+      useInGame: 'Dùng trong game',
+      loadingBtn: 'Đang nạp...',
+      loadedBtn: 'Đã nạp ✓',
+      renameBtn: 'Đổi tên',
+      renamePrompt: 'Đổi tên map:',
+      errEmptyMazeName: 'Vui lòng nhập tên map.',
+      toastRenamed: (name) => `Đã đổi tên thành "${name}"!`,
+      confirmDeleteMaze: (name) => `Xóa "${name}" khỏi Thư viện? Map cũng sẽ bị gỡ khỏi các nhóm.`,
+      confirmDeleteGroup: (name) => `Xóa nhóm "${name}"? Các map bên trong vẫn giữ nguyên ở Thư viện.`,
+      jsonShort: '.JSON',
+      delete: 'Xóa',
+      newGroupBtn: '+ Nhóm mới',
+      saveCurrentGroupBtn: 'Lưu map đang có',
+      clearInGameBtn: 'Xóa map game',
+      groupsEmpty: 'Chưa có Nhóm Map nào. Tạo các bộ như "Map 2P", "Map 8P" hoặc nhóm "Trống" để đổi tất cả ô chỉ với 1 click!',
+      groupMapsCount: (n) => (n === 0 ? 'Trống (0 Map)' : `${n} Map`),
+      groupMoreBadge: (n) => `+${n} nữa`,
+      loadGroupBtn: 'Nạp Nhóm',
+      editBtn: 'Sửa',
+      createGroupTitle: 'Tạo Nhóm Map',
+      editGroupTitle: 'Sửa Nhóm Map',
+      groupNamePlaceholder: 'Tên nhóm (vd: Map 2P, Map 8P, Trống)',
+      groupSelectedCount: (n, max) => `Đã chọn: ${n} map (Số ô: ${max})`,
+      groupEmptyHint: 'Thêm bao nhiêu map tùy thích (hoặc 0 cho nhóm Trống). Khi nạp có thể chọn tay hoặc nạp ngẫu nhiên.',
+      openGroupBtn: 'Mở / Chọn',
+      openShortBtn: 'Mở',
+      randomGroupBtn: (n) => `Ngẫu nhiên ${n}`,
+      firstGroupBtn: (n) => `${n} map đầu`,
+      backGroupsBtn: '← Quay lại',
+      loadSelectedBtn: (n) => `Nạp đã chọn (${n})`,
+      clearSelBtn: 'Bỏ chọn',
+      useShortBtn: 'Dùng',
+      pickHint: (max) => `Nhấn để chọn tối đa ${max} map nạp 1 lần, hoặc bấm "Dùng" để nạp lẻ:`,
+      toastRandomLoaded: (name, count) => `Đã nạp ${count} map ngẫu nhiên từ "${name}"!`,
+      toastSelectedLoaded: (name, count) => `Đã nạp ${count} map đã chọn từ "${name}"!`,
+      groupNoLibMaps: 'Thư viện chưa có map. Bạn vẫn có thể lưu nhóm Trống (0 map).',
+      saveGroupBtn: 'Lưu Nhóm',
+      cancelBtn: 'Hủy',
+      groupLimitWarn: (max) => `Đạt giới hạn: tài khoản của bạn hỗ trợ tối đa ${max} map trong game.`,
+      rotTitle: 'Tự xoay Map mỗi ván',
+      rotBadgeOn: 'BẬT',
+      rotBadgeOff: 'TẮT',
+      rotPoolLabel: 'Nguồn:',
+      rotAllGroups: 'Tất cả nhóm',
+      rotNoMatchingGroups: 'Không có nhóm phù hợp',
+      rotShuffleBtn: 'Đổi 3 map ngay',
+      rotEnableBtn: 'Bật Tự xoay',
+      rotDisableBtn: 'Tắt Tự xoay',
+      rotRestoreBtn: 'Khôi phục ô gốc',
+      rotStatusOff: 'Tự động đổi 3 map ngẫu nhiên khi bắt đầu đếm ngược mỗi ván.',
+      rotStatusWaiting: 'Đang chờ đếm ngược ván tiếp theo...',
+      rotStatusUpdating: (g) => `Đang cập nhật ô từ "${g}"...`,
+      rotStatusLoaded: 'Đã nạp 3 map ngẫu nhiên.',
+      rotStatusStopped: (msg) => `Đã dừng: ${msg}`,
+      rotStatusRestored: 'Đã khôi phục các ô gốc.',
+      rotLastLoaded: (g, names) => (g ? `Gần nhất (${g}): ${names}` : `Gần nhất: ${names}`),
+      rotNeed3Mazes: 'Hãy chọn các nhóm có ít nhất 3 map khác nhau.',
+      rotNeed3Slots: 'Không xác nhận được tài khoản có ít nhất 3 ô map.',
+      rotPlayerChanged: 'Tài khoản đã thay đổi — đã dừng Tự xoay.',
+      rotNoBackup: 'Không có bản sao lưu ô gốc cho tài khoản này.',
+      rotConfirmRestore: (n, dt) => `Khôi phục ${n} map gốc đã sao lưu lúc ${dt}? Các ô hiện tại sẽ bị ghi đè.`,
+      rotEnabledToast: 'Đã bật Tự xoay! Các ô gốc đã được sao lưu cục bộ.',
+      rotDisabledToast: 'Đã tắt Tự xoay.',
+      rotRandomDoneToast: 'Đã nạp 3 map ngẫu nhiên!',
+      rotRestoredToast: 'Đã khôi phục các ô map gốc!',
+      progressBackup: 'Đang sao lưu...',
+      progressLoading: (i, total) => `Đang nạp ${i}/${total}...`,
+      progressClearing: (i, total) => `Đang xóa ${i}/${total}...`,
+      chooseFile: 'Chọn file .JSON',
+      pasteHint: 'Hoặc dán mã TTMAZE1:... / JSON vào bên dưới',
+      placeholder: 'Dán mã chia sẻ TTMAZE1:... hoặc JSON tại đây...',
+      namePlaceholder: 'Tên Map',
+      replaceOption: (num, name, id) => `Thay Ô ${num}: ${name} (#${id})`,
+      saveLibOnly: 'Chỉ lưu vào Thư viện',
+      readyPreview: (w, h, tanks, crates) => `Sẵn sàng nhập!\nKích thước: ${w}×${h} • ${tanks} Xe tăng • ${crates} Hộp`,
+      importBtn: 'Nhập Map',
+      madeByPrefix: 'Tạo bởi ',
+      errEmptyInput: 'Vui lòng dán mã chia sẻ hoặc JSON.',
+      errInvalidData: 'Không tìm thấy dữ liệu map TankTrouble hợp lệ.',
+      errInvalidGrid: 'Dữ liệu lưới map không hợp lệ.',
+      errNoPlayerId: 'Chưa nhận diện được Player ID. Hãy mở lại Maze Creator.',
+      errServer: 'Lỗi máy chủ',
+      errGroupName: 'Vui lòng nhập tên nhóm.',
+      toastRefreshed: (n) => `Đã làm mới ${n} map!`,
+      toastRefreshFail: (m) => `Làm mới thất bại: ${m}`,
+      toastCopied: (name) => (name ? `Đã sao chép mã chia sẻ của "${name}"!` : 'Đã sao chép mã chia sẻ!'),
+      toastJsonDown: 'Đã tải file JSON!',
+      toastSavedLib: (name) => `Đã lưu "${name}" vào Thư viện!`,
+      toastAlreadyLib: (name) => `"${name}" đã có trong Thư viện.`,
+      toastBackupAll: (n) => (n ? `Đã sao lưu ${n} map mới vào Thư viện!` : 'Tất cả map hiện tại đã có trong Thư viện.'),
+      toastLibExported: 'Đã tải bản sao lưu Thư viện & Nhóm!',
+      toastNoMazeInFile: 'Không tìm thấy map hay nhóm nào trong file này.',
+      toastRestored: (m, g) =>
+        g ? `Đã khôi phục ${m} map mới & ${g} nhóm!` : `Đã thêm ${m} map vào Thư viện!`,
+      toastRestoreFail: (m) => `Khôi phục thất bại: ${m}`,
+      toastLoadedSlot: (name, slotNum, nextLabel) =>
+        nextLabel
+          ? `Đã nạp "${name}" vào Ô ${slotNum}! Tiếp theo: ${nextLabel}`
+          : `Đã nạp "${name}" vào Ô ${slotNum}!`,
+      toastAddedNew: (name, nextLabel) =>
+        nextLabel
+          ? `Đã thêm "${name}" làm map mới! Tiếp theo: ${nextLabel}`
+          : `Đã thêm "${name}" làm map mới!`,
+      toastImportedInstant: (name) => `Đã nhập "${name}" vào Maze Creator!`,
+      toastImportedReopen: (name) => `Đã nhập "${name}"! Mở lại Maze Creator để xem.`,
+      toastFailed: (m) => `Thất bại: ${m}`,
+      toastImportFail: (m) => `Nhập thất bại: ${m}`,
+      toastDeleted: 'Đã xóa khỏi Thư viện.',
+      toastGroupSaved: (name) => `Đã lưu nhóm "${name}"!`,
+      toastGroupDeleted: 'Đã xóa Nhóm Map.',
+      toastGroupLoaded: (name, count) =>
+        count === 0
+          ? `Đã nạp "${name}" — đã xóa sạch map trong game (đã sao lưu vào Thư viện)!`
+          : `Đã nạp nhóm "${name}" (${count} map)!`,
+      toastGroupPartialLimit: (name, count) =>
+        `Đã nạp ${count} map đầu từ "${name}" (đạt giới hạn ô tài khoản).`,
+      toastClearedAll: 'Đã xóa toàn bộ map trong game (đã sao lưu vào Thư viện)!',
+      toastCurrentSavedGroup: (name, n) => `Đã lưu ${n} map trong game thành nhóm "${name}"!`,
+      toastNoGameToSave: 'Không có map nào trong game để lưu thành nhóm.',
+      promptCopy: 'Sao chép mã chia sẻ:',
+    },
+    ru: {
+      langBtn: 'RU',
+      langTooltip: 'Выбрать язык (EN / 中文 / Tiếng Việt / Русский)',
+      themeDark: 'Тёмная',
+      themeLight: 'Светлая',
+      themeTooltip: 'Переключить тёмную / светлую тему',
+      barExport: 'Экспорт',
+      barImport: 'Импорт',
+      barLibrary: (n) => `Библиотека (${n})`,
+      barGroups: (n) => `Группы (${n})`,
+      title: 'Редактор карт — Импорт / Экспорт',
+      refresh: 'Обновить',
+      tabGame: 'Карты в игре',
+      tabLibrary: 'Библиотека',
+      tabGroups: 'Группы карт',
+      tabImport: 'Импорт карты',
+      noGameMazes: 'Карты в игре ещё не загружены. Нажмите «Обновить» или загрузите группу карт.',
+      currentGameMazes: (n, max) =>
+        max ? `В игре: ${n} / ${max}` : `Карт в игре: ${n}`,
+      backupAll: 'Сохранить все',
+      saveAsGroup: 'В группу',
+      clearAllBtn: 'Очистить все',
+      confirmClearAll: 'Удалить все текущие карты в игре? Перед этим они сохранятся в Библиотеку.',
+      unnamed: '(Без названия)',
+      sizeMeta: (dims, tanks, crates) =>
+        `Размер: ${dims} • Танки: ${tanks} • Ящики: ${crates}`,
+      copyCode: 'Копировать код',
+      downloadJson: 'Скачать .JSON',
+      saveToLib: 'В библиотеку',
+      replaceInGame: 'Слот:',
+      slotChip: (num, name) => `#${num} ${name}`,
+      slotFreeChip: '+ Новый слот',
+      slotOption: (num, name, id) => `Слот ${num}: ${name} (#${id})`,
+      addAsNew: '+ Добавить как новую карту (свободный слот)',
+      exportAll: 'Экспорт всех',
+      restoreFile: 'Из файла',
+      searchPlaceholder: 'Поиск по библиотеке...',
+      sortRecent: 'Сначала новые',
+      sortName: 'По имени (А–Я)',
+      allGroupsOpt: 'Все группы',
+      noSearchMatches: 'Нет карт, подходящих под поиск или фильтр.',
+      libEmpty: 'Библиотека пуста. Сохраните карты из «Карты в игре» или добавьте через «Импорт карты».',
+      useInGame: 'В игру',
+      loadingBtn: 'Загрузка...',
+      loadedBtn: 'Загружено ✓',
+      renameBtn: 'Переименовать',
+      renamePrompt: 'Новое название карты:',
+      errEmptyMazeName: 'Введите название карты.',
+      toastRenamed: (name) => `Переименовано в «${name}»!`,
+      confirmDeleteMaze: (name) => `Удалить «${name}» из Библиотеки? Карта также пропадёт из групп.`,
+      confirmDeleteGroup: (name) => `Удалить группу «${name}»? Карты останутся в Библиотеке.`,
+      jsonShort: '.JSON',
+      delete: 'Удалить',
+      newGroupBtn: '+ Новая группа',
+      saveCurrentGroupBtn: 'Сохранить текущие',
+      clearInGameBtn: 'Очистить игру',
+      groupsEmpty: 'Групп карт пока нет. Создайте наборы вроде «Карты 2P», «Карты 8P» или «Пустая», чтобы менять все слоты в 1 клик!',
+      groupMapsCount: (n) => (n === 0 ? 'Пусто (0 карт)' : `Карт: ${n}`),
+      groupMoreBadge: (n) => `ещё +${n}`,
+      loadGroupBtn: 'Загрузить группу',
+      editBtn: 'Изменить',
+      createGroupTitle: 'Создать группу карт',
+      editGroupTitle: 'Изменить группу карт',
+      groupNamePlaceholder: 'Название группы (напр. Карты 2P, Карты 8P, Пустая)',
+      groupSelectedCount: (n, max) => `Выбрано: ${n} (слотов: ${max})`,
+      groupEmptyHint: 'Добавьте сколько угодно карт (или 0 для пустой группы). При загрузке можно выбрать нужные или случайные.',
+      openGroupBtn: 'Открыть / Выбрать',
+      openShortBtn: 'Открыть',
+      randomGroupBtn: (n) => `Случайные ${n}`,
+      firstGroupBtn: (n) => `Первые ${n}`,
+      backGroupsBtn: '← Назад',
+      loadSelectedBtn: (n) => `Загрузить выбранные (${n})`,
+      clearSelBtn: 'Сбросить',
+      useShortBtn: 'В игру',
+      pickHint: (max) => `Нажмите на карты, чтобы выбрать до ${max} для пакетной загрузки, или «В игру» для одной:`,
+      toastRandomLoaded: (name, count) => `Загружено случайных карт из «${name}»: ${count}!`,
+      toastSelectedLoaded: (name, count) => `Загружено выбранных карт из «${name}»: ${count}!`,
+      groupNoLibMaps: 'В Библиотеке пока нет карт. Вы всё равно можете сохранить пустую группу (0 карт).',
+      saveGroupBtn: 'Сохранить группу',
+      cancelBtn: 'Отмена',
+      groupLimitWarn: (max) => `Достигнут лимит: аккаунт поддерживает до ${max} карт в игре.`,
+      rotTitle: 'Автосмена по раундам',
+      rotBadgeOn: 'ВКЛ',
+      rotBadgeOff: 'ВЫКЛ',
+      rotPoolLabel: 'Пул:',
+      rotAllGroups: 'Все группы',
+      rotNoMatchingGroups: 'Нет подходящих групп',
+      rotShuffleBtn: 'Сменить 3 сейчас',
+      rotEnableBtn: 'Включить автосмену',
+      rotDisableBtn: 'Остановить автосмену',
+      rotRestoreBtn: 'Вернуть исходные слоты',
+      rotStatusOff: 'Автоматически меняет 3 случайные карты на отсчёте каждого раунда.',
+      rotStatusWaiting: 'Ожидание отсчёта следующего раунда...',
+      rotStatusUpdating: (g) => `Обновление слотов из «${g}»...`,
+      rotStatusLoaded: 'Загружены 3 случайные карты.',
+      rotStatusStopped: (msg) => `Остановлено: ${msg}`,
+      rotStatusRestored: 'Исходные слоты восстановлены.',
+      rotLastLoaded: (g, names) => (g ? `Последнее (${g}): ${names}` : `Последнее: ${names}`),
+      rotNeed3Mazes: 'Выберите группы минимум с 3 разными картами из Библиотеки.',
+      rotNeed3Slots: 'Не удалось подтвердить наличие минимум 3 слотов на этом аккаунте.',
+      rotPlayerChanged: 'Аккаунт изменился — автосмена остановлена.',
+      rotNoBackup: 'Резервная копия исходных слотов для этого аккаунта не найдена.',
+      rotConfirmRestore: (n, dt) => `Восстановить исходные слоты (${n}) из копии от ${dt}? Текущие карты в игре будут заменены.`,
+      rotEnabledToast: 'Автосмена включена! Исходные слоты сохранены локально.',
+      rotDisabledToast: 'Автосмена остановлена.',
+      rotRandomDoneToast: 'В слоты загружены 3 случайные карты!',
+      rotRestoredToast: 'Исходные слоты в игре восстановлены!',
+      progressBackup: 'Резервное копирование...',
+      progressLoading: (i, total) => `Загрузка ${i}/${total}...`,
+      progressClearing: (i, total) => `Очистка ${i}/${total}...`,
+      chooseFile: 'Выбрать файл .JSON',
+      pasteHint: 'Или вставьте код TTMAZE1:... / JSON ниже',
+      placeholder: 'Вставьте код TTMAZE1:... или JSON сюда...',
+      namePlaceholder: 'Название карты',
+      replaceOption: (num, name, id) => `Заменить слот ${num}: ${name} (#${id})`,
+      saveLibOnly: 'Только сохранить в Библиотеку',
+      readyPreview: (w, h, tanks, crates) =>
+        `Готово к импорту!
+Размер: ${w}×${h} • Танки: ${tanks} • Ящики: ${crates}`,
+      importBtn: 'Импортировать карту',
+      madeByPrefix: 'Автор: ',
+      errEmptyInput: 'Вставьте код карты или JSON.',
+      errInvalidData: 'Корректные данные карты TankTrouble не найдены.',
+      errInvalidGrid: 'Некорректная сетка карты.',
+      errNoPlayerId: 'ID игрока не определён. Переоткройте редактор карт.',
+      errServer: 'Ошибка сервера',
+      errGroupName: 'Введите название группы.',
+      toastRefreshed: (n) => `Обновлено карт: ${n}!`,
+      toastRefreshFail: (m) => `Ошибка обновления: ${m}`,
+      toastCopied: (name) => (name ? `Код карты «${name}» скопирован!` : 'Код карты скопирован!'),
+      toastJsonDown: 'Файл JSON скачан!',
+      toastSavedLib: (name) => `«${name}» сохранена в Библиотеку!`,
+      toastAlreadyLib: (name) => `«${name}» уже есть в Библиотеке.`,
+      toastBackupAll: (n) => (n ? `Сохранено новых карт в Библиотеку: ${n}!` : 'Все текущие карты уже есть в Библиотеке.'),
+      toastLibExported: 'Резервная копия Библиотеки и Групп скачана!',
+      toastNoMazeInFile: 'В этом файле не найдено карт или групп.',
+      toastRestored: (m, g) =>
+        g ? `Восстановлено карт: ${m}, групп: ${g}!` : `Добавлено карт в Библиотеку: ${m}!`,
+      toastRestoreFail: (m) => `Ошибка восстановления: ${m}`,
+      toastLoadedSlot: (name, slotNum, nextLabel) =>
+        nextLabel
+          ? `«${name}» загружена в слот ${slotNum}! Далее: ${nextLabel}`
+          : `«${name}» загружена в слот ${slotNum}!`,
+      toastAddedNew: (name, nextLabel) =>
+        nextLabel
+          ? `«${name}» добавлена как новая карта! Далее: ${nextLabel}`
+          : `«${name}» добавлена как новая карта!`,
+      toastImportedInstant: (name) => `«${name}» импортирована в редактор карт!`,
+      toastImportedReopen: (name) => `«${name}» импортирована! Переоткройте редактор, чтобы увидеть её.`,
+      toastFailed: (m) => `Ошибка: ${m}`,
+      toastImportFail: (m) => `Ошибка импорта: ${m}`,
+      toastDeleted: 'Удалено из Библиотеки.',
+      toastGroupSaved: (name) => `Группа «${name}» сохранена!`,
+      toastGroupDeleted: 'Группа карт удалена.',
+      toastGroupLoaded: (name, count) =>
+        count === 0
+          ? `Группа «${name}» загружена — все карты в игре очищены (сохранены в Библиотеку)!`
+          : `Группа «${name}» загружена (карт: ${count})!`,
+      toastGroupPartialLimit: (name, count) =>
+        `Загружены первые ${count} карт из «${name}» (достигнут лимит слотов аккаунта).`,
+      toastClearedAll: 'Все карты в игре очищены (сохранены в Библиотеку)!',
+      toastCurrentSavedGroup: (name, n) => `Текущие карты (${n}) сохранены как группа «${name}»!`,
+      toastNoGameToSave: 'Нет карт в игре для сохранения в группу.',
+      promptCopy: 'Скопируйте код карты:',
+    },
   };
 
   function getSavedLang() {
     try {
-      return localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en';
+      const v = localStorage.getItem(LANG_KEY);
+      return LANG_ORDER.includes(v) ? v : 'en';
     } catch (_) {
       return 'en';
     }
   }
 
+  function getSavedTheme() {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    } catch (_) {
+      return 'light';
+    }
+  }
+
+  function loadRotationSettings() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ROTATION_SETTINGS_KEY) || '{}');
+      return { groupIds: Array.isArray(parsed.groupIds) ? parsed.groupIds : [] };
+    } catch (_) {
+      return { groupIds: [] };
+    }
+  }
+
+  function saveRotationSettings() {
+    try {
+      localStorage.setItem(ROTATION_SETTINGS_KEY, JSON.stringify(rotationSettings));
+    } catch (_) {}
+  }
+
   const state = {
     lang: getSavedLang(),
+    theme: getSavedTheme(),
     playerId: null,
     slotLimit: null,
     isPremium: null,
@@ -314,8 +769,42 @@
     editingGroup: null, // { id: string|null, name: string, mazeIds: string[] }
     viewingGroupId: null,
     groupPickIds: [],
+    librarySearch: '',
+    librarySort: 'recent',
+    libraryGroup: '',
     isBusy: false,
   };
+
+  const rotationSettings = loadRotationSettings();
+  const rotation = {
+    enabled: false,
+    playerId: null,
+    statusKey: 'rotStatusOff',
+    statusArg: null,
+    lastLoaded: [],
+    lastGroup: '',
+    lastCountdownAt: 0,
+  };
+
+  // Passive read-only WebSocket listener — active only while Auto-Rotate is enabled
+  const nativeWebSocket = window.WebSocket;
+  if (nativeWebSocket) {
+    window.WebSocket = new Proxy(nativeWebSocket, {
+      construct(target, args, newTarget) {
+        const socket = Reflect.construct(target, args, newTarget);
+        socket.addEventListener('message', (event) => {
+          if (!rotation.enabled || typeof event.data !== 'string' || event.data.length > 1000) return;
+          try {
+            const packet = JSON.parse(event.data);
+            if (packet && packet._typeId === 25 && packet.value === 3) {
+              onRotationCountdown();
+            }
+          } catch (_) {}
+        });
+        return socket;
+      },
+    });
+  }
 
   function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms));
@@ -323,16 +812,39 @@
 
   function t(key, ...args) {
     const dict = I18N[state.lang] || I18N.en;
-    const val = dict[key];
+    const val = dict[key] !== undefined ? dict[key] : I18N.en[key];
     return typeof val === 'function' ? val(...args) : val;
   }
 
-  function toggleLang() {
-    state.lang = state.lang === 'en' ? 'zh' : 'en';
-    try {
-      localStorage.setItem(LANG_KEY, state.lang);
-    } catch (_) {}
+  function applyTheme() {
+    document.documentElement.dataset.ttMazeTheme = state.theme;
+    const isDark = state.theme === 'dark';
+    const icon = isDark ? '☀' : '☾';
+    const label = isDark ? t('themeLight') : t('themeDark');
+    if (barThemeBtn) {
+      barThemeBtn.textContent = icon;
+      barThemeBtn.title = t('themeTooltip');
+    }
+    if (modalThemeBtn) {
+      modalThemeBtn.textContent = `${icon} ${label}`;
+      modalThemeBtn.title = t('themeTooltip');
+    }
+  }
+
+  function toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, state.theme); } catch (_) {}
+    applyTheme();
+  }
+
+  function setLang(code) {
+    if (!LANG_ORDER.includes(code)) return;
+    closeLangMenu();
+    if (code === state.lang) return;
+    state.lang = code;
+    try { localStorage.setItem(LANG_KEY, state.lang); } catch (_) {}
     updateStaticLabels();
+    applyTheme();
     if (state.modalOpen) renderBody();
   }
 
@@ -388,14 +900,14 @@
     return '__NEW__';
   }
 
-  // --- Hook window.fetch to detect Maze Creator calls, playerId, mazes & maxCount ---
+  // --- Hook window.fetch (safely bound to window) ---
   const PLAYER_ID_METHODS = new Set([
     'tanktrouble.customMaze.getMazes',
     'tanktrouble.customMaze.saveMaze',
     'tanktrouble.customMaze.deleteMaze',
   ]);
 
-  const origFetch = window.fetch;
+  const origFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     let reqJson = null;
@@ -420,7 +932,7 @@
       } catch (_) {}
     }
 
-    const res = await origFetch.apply(this, arguments);
+    const res = await origFetch(input, init);
 
     if (reqJson && reqJson.method === 'tanktrouble.customMaze.getMazes') {
       state.mazeMenuArmed = true;
@@ -440,7 +952,7 @@
     return res;
   };
 
-  // --- Official TankTrouble Sprite Loader (Zero-404 Passive Capture) ---
+  // --- Official TankTrouble Sprite Loader (Zero-404 Passive Capture, domain-locked) ---
   const spriteBank = {
     tank: null,
     crate: null,
@@ -449,6 +961,11 @@
 
   function captureSprite(url, existingImg) {
     if (typeof url !== 'string' || !url) return;
+    try {
+      const host = new URL(url, location.href).hostname.toLowerCase();
+      if (host !== 'tanktrouble.com' && !host.endsWith('.tanktrouble.com')) return;
+    } catch (_) { return; }
+
     let slot = null;
     if (/tankSpawn/i.test(url)) slot = 'tank';
     else if (/crateSpawn/i.test(url)) slot = 'crate';
@@ -478,9 +995,7 @@
       Object.defineProperty(HTMLImageElement.prototype, 'src', {
         configurable: true,
         enumerable: imgSrcDesc.enumerable,
-        get() {
-          return imgSrcDesc.get.call(this);
-        },
+        get() { return imgSrcDesc.get.call(this); },
         set(val) {
           imgSrcDesc.set.call(this, val);
           if (typeof val === 'string' && /tankSpawn|crateSpawn|floor0-[01]/i.test(val)) {
@@ -496,9 +1011,7 @@
       const entries = performance.getEntriesByType('resource');
       for (let i = entries.length - 1; i >= 0; i--) {
         const name = entries[i].name;
-        if (/tankSpawn|crateSpawn|floor0-[01]/i.test(name)) {
-          captureSprite(name);
-        }
+        if (/tankSpawn|crateSpawn|floor0-[01]/i.test(name)) captureSprite(name);
       }
     } catch (_) {}
   }
@@ -530,6 +1043,7 @@
     return !!(
       el.closest('#tt-maze-bar') ||
       el.closest('#tt-maze-backdrop') ||
+      el.closest('#tt-lang-menu') ||
       el.closest('#chat') ||
       el.closest('.chat') ||
       el.closest('[class*="chat"]')
@@ -538,9 +1052,7 @@
 
   function findMazeOverlayElement() {
     const mc = document.querySelector('.mazeCreator');
-    if (mc && !isInsideIgnoredArea(mc) && isNodeVisible(mc)) {
-      return mc;
-    }
+    if (mc && !isInsideIgnoredArea(mc) && isNodeVisible(mc)) return mc;
 
     const candidates = document.querySelectorAll(
       '#overlay, .overlay, [id*="overlay" i], [class*="overlay" i], [id*="maze" i], [class*="maze" i], .modal'
@@ -579,7 +1091,10 @@
         ensureSpritesLoaded();
         setTimeout(detectSlotLimit, 300);
       }
-      if (!open && state.modalOpen) closeModal();
+      if (!open) {
+        closeLangMenu();
+        if (state.modalOpen) closeModal();
+      }
     }
   }
 
@@ -808,7 +1323,6 @@
     if (!pid) throw new Error(t('errNoPlayerId'));
     const cleanName = (name || 'Maze').slice(0, MAX_NAME_LENGTH);
 
-    // If trying to add new when slots are already full, auto-replace the LAST map
     let targetId = mazeId;
     if (targetId === null && !hasFreeSlot() && state.gameMazes.length) {
       targetId = Number(state.gameMazes[state.gameMazes.length - 1].mazeId);
@@ -825,7 +1339,6 @@
         liveRefreshed,
       };
     } catch (e) {
-      // Fallback: if server rejects new maze due to free/premium limit, replace the LAST map seamlessly
       if (targetId === null && /premium|limit|max|more/i.test(e.message || '')) {
         state.slotLimit = state.gameMazes.length || 3;
         if (state.gameMazes.length) {
@@ -845,7 +1358,6 @@
     }
   }
 
-  // Batch load a Map Group (0..maxCount maps): auto-backup -> replace -> add -> delete extras -> live refresh
   async function applyMapGroup(groupMazes, onProgress) {
     const pid = detectPlayerId();
     if (!pid) throw new Error(t('errNoPlayerId'));
@@ -865,7 +1377,6 @@
     let loadedCount = 0;
     let hitServerLimit = false;
 
-    // 1. Replace existing slots in-place
     for (let i = 0; i < replaceCount; i++) {
       doneOps++;
       if (onProgress) onProgress(t('progressLoading', doneOps, totalOps));
@@ -873,10 +1384,9 @@
       const cleanName = (m.name || 'Maze').slice(0, MAX_NAME_LENGTH);
       await rpcCall('tanktrouble.customMaze.saveMaze', [pid, Number(existing[i].mazeId), cleanName, m.data]);
       loadedCount++;
-      await sleep(120);
+      await sleep(140);
     }
 
-    // 2. Add remaining maps into free slots
     for (let i = replaceCount; i < targetList.length; i++) {
       doneOps++;
       if (onProgress) onProgress(t('progressLoading', doneOps, totalOps));
@@ -885,7 +1395,7 @@
       try {
         await rpcCall('tanktrouble.customMaze.saveMaze', [pid, null, cleanName, m.data]);
         loadedCount++;
-        await sleep(120);
+        await sleep(140);
       } catch (e) {
         if (/premium|limit|max|more/i.test(e.message || '')) {
           state.slotLimit = loadedCount || 3;
@@ -896,12 +1406,11 @@
       }
     }
 
-    // 3. Delete extra in-game slots if group has fewer maps (including 0 maps / Empty group)
     for (let i = existing.length - 1; i >= targetList.length; i--) {
       doneOps++;
       if (onProgress) onProgress(t('progressClearing', doneOps, totalOps));
       await rpcCall('tanktrouble.customMaze.deleteMaze', [pid, Number(existing[i].mazeId)]);
-      await sleep(120);
+      await sleep(140);
     }
 
     await refreshGameMazes(true);
@@ -912,6 +1421,215 @@
       truncated: truncatedByKnownLimit || hitServerLimit,
       liveRefreshed,
     };
+  }
+
+  // --- Optimized Round Auto-Rotate & Per-Player Original Slot Backup ---
+  function getSlotBackupKey(pid) {
+    return `${SLOT_BACKUP_PREFIX}${encodeURIComponent(String(pid))}`;
+  }
+
+  function getSlotBackup(pid) {
+    if (!pid) return null;
+    try {
+      const raw = localStorage.getItem(getSlotBackupKey(pid));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (String(parsed.playerId) !== String(pid) || !Array.isArray(parsed.mazes)) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function ensureSlotBackup(pid) {
+    if (!pid) throw new Error(t('errNoPlayerId'));
+    if (getSlotBackup(pid)) return;
+    const payload = JSON.stringify({
+      playerId: String(pid),
+      mazes: state.gameMazes.map((m) => ({ name: m.name, data: m.data })),
+      savedAt: new Date().toISOString(),
+    });
+    localStorage.setItem(getSlotBackupKey(pid), payload);
+  }
+
+  function getEligibleRotationGroups() {
+    const selected = rotationSettings.groupIds;
+    const lib = loadLibrary();
+    return loadGroups()
+      .filter((g) => !selected.length || selected.includes(g.id))
+      .map((g) => ({ group: g, mazes: resolveGroupMazes(g, lib) }))
+      .filter((entry) => entry.mazes.length > 0);
+  }
+
+  function selectRotationMazes() {
+    const groups = getEligibleRotationGroups();
+    const entries = groups.flatMap((g) => g.mazes.map((maze) => ({ group: g, maze })));
+    const unique = new Map(entries.map((entry) => [entry.maze.id, entry.maze]));
+    if (unique.size < ROTATION_SLOT_COUNT) {
+      throw new Error(t('rotNeed3Mazes'));
+    }
+    const chosenGroup = entries[Math.floor(Math.random() * entries.length)].group;
+    const chosen = pickRandomItems(chosenGroup.mazes, Math.min(ROTATION_SLOT_COUNT, chosenGroup.mazes.length));
+    const chosenIds = new Set(chosen.map((m) => m.id));
+    if (chosen.length < ROTATION_SLOT_COUNT) {
+      const remaining = [...unique.values()].filter((m) => !chosenIds.has(m.id));
+      chosen.push(...pickRandomItems(remaining, ROTATION_SLOT_COUNT - chosen.length));
+    }
+    return { group: chosenGroup.group.name || t('unnamed'), mazes: chosen };
+  }
+
+  function refreshAutoRotateView() {
+    if (!state.modalOpen) return;
+    if (state.activeTab === 'library') {
+      const active = document.activeElement;
+      const wasSearch = !!(active && active.classList && active.classList.contains('tt-lib-search'));
+      const selStart = wasSearch ? active.selectionStart : null;
+      const selEnd = wasSearch ? active.selectionEnd : null;
+      renderBody();
+      if (wasSearch && bodyEl) {
+        const nextSearch = bodyEl.querySelector('.tt-lib-search');
+        if (nextSearch) {
+          nextSearch.focus();
+          if (selStart !== null && selEnd !== null) {
+            try { nextSearch.setSelectionRange(selStart, selEnd); } catch (_) {}
+          }
+        }
+      }
+    } else if (state.activeTab === 'game') {
+      renderBody();
+    }
+  }
+
+  async function startAutoRotate() {
+    if (state.isBusy) return;
+    state.isBusy = true;
+    try {
+      selectRotationMazes();
+      if (!(await refreshGameMazes(true))) throw new Error(t('errNoPlayerId'));
+      const pid = detectPlayerId();
+      if (!pid || getEffectiveMaxSlots() < ROTATION_SLOT_COUNT) {
+        throw new Error(t('rotNeed3Slots'));
+      }
+      ensureSlotBackup(pid);
+      rotation.playerId = String(pid);
+      rotation.enabled = true;
+      rotation.statusKey = 'rotStatusWaiting';
+      rotation.statusArg = null;
+      toast(t('rotEnabledToast'));
+    } catch (e) {
+      rotation.enabled = false;
+      rotation.statusKey = 'rotStatusStopped';
+      rotation.statusArg = e.message;
+      toast(e.message, true);
+    } finally {
+      state.isBusy = false;
+      refreshAutoRotateView();
+    }
+  }
+
+  function stopAutoRotate() {
+    rotation.enabled = false;
+    rotation.statusKey = 'rotStatusOff';
+    rotation.statusArg = null;
+    toast(t('rotDisabledToast'));
+    refreshAutoRotateView();
+  }
+
+  // Optimized: uses cached slot IDs on automatic rounds (3 AJAX calls instead of 5)
+  async function writeRotationMazes(selection, useCachedSlots) {
+    const pid = detectPlayerId();
+    if (!pid) throw new Error(t('errNoPlayerId'));
+    if (rotation.enabled && rotation.playerId && String(pid) !== rotation.playerId) {
+      throw new Error(t('rotPlayerChanged'));
+    }
+
+    if (!useCachedSlots || state.gameMazes.length < ROTATION_SLOT_COUNT) {
+      if (!(await refreshGameMazes(true))) throw new Error(t('errNoPlayerId'));
+    }
+
+    if (getEffectiveMaxSlots() < ROTATION_SLOT_COUNT) {
+      throw new Error(t('rotNeed3Slots'));
+    }
+    ensureSlotBackup(pid);
+
+    for (let i = 0; i < ROTATION_SLOT_COUNT; i++) {
+      if (String(detectPlayerId()) !== String(pid)) {
+        throw new Error(t('rotPlayerChanged'));
+      }
+      const m = selection.mazes[i];
+      const cleanName = (m.name || 'Maze').slice(0, MAX_NAME_LENGTH);
+      const targetId = state.gameMazes[i] ? Number(state.gameMazes[i].mazeId) : null;
+      const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, targetId, cleanName, m.data]);
+
+      const savedId = out?.mazeId ?? targetId;
+      if (state.gameMazes[i]) {
+        state.gameMazes[i] = { ...state.gameMazes[i], mazeId: savedId, name: cleanName, data: m.data };
+      } else if (savedId != null) {
+        state.gameMazes.push({ mazeId: savedId, name: cleanName, data: m.data });
+      }
+
+      if (i < ROTATION_SLOT_COUNT - 1) await sleep(180);
+    }
+
+    refreshMazeCreatorInPlace();
+    rotation.lastLoaded = selection.mazes.map((m) => m.name || t('unnamed'));
+    rotation.lastGroup = selection.group || '';
+  }
+
+  async function performRandomRotation(automatic) {
+    if (state.isBusy || (automatic && !rotation.enabled)) return;
+    state.isBusy = true;
+    try {
+      const selection = selectRotationMazes();
+      rotation.statusKey = 'rotStatusUpdating';
+      rotation.statusArg = selection.group;
+      refreshAutoRotateView();
+
+      await writeRotationMazes(selection, automatic);
+
+      rotation.statusKey = automatic ? 'rotStatusWaiting' : 'rotStatusLoaded';
+      rotation.statusArg = null;
+      if (!automatic) toast(t('rotRandomDoneToast'));
+    } catch (e) {
+      if (automatic) rotation.enabled = false;
+      rotation.statusKey = 'rotStatusStopped';
+      rotation.statusArg = e.message;
+      toast(t('rotStatusStopped', e.message), true);
+    } finally {
+      state.isBusy = false;
+      refreshAutoRotateView();
+    }
+  }
+
+  function onRotationCountdown() {
+    const now = Date.now();
+    if (now - rotation.lastCountdownAt < ROTATION_COOLDOWN_MS || state.isBusy) return;
+    rotation.lastCountdownAt = now;
+    performRandomRotation(true);
+  }
+
+  async function restoreOriginalSlots() {
+    if (state.isBusy || rotation.enabled) return;
+    state.isBusy = true;
+    try {
+      if (!(await refreshGameMazes(true))) throw new Error(t('errNoPlayerId'));
+      const pid = detectPlayerId();
+      const backup = getSlotBackup(pid);
+      if (!backup) throw new Error(t('rotNoBackup'));
+      const dt = new Date(backup.savedAt).toLocaleString();
+      if (!confirm(t('rotConfirmRestore', backup.mazes.length, dt))) return;
+      await applyMapGroup(backup.mazes);
+      rotation.statusKey = 'rotStatusRestored';
+      rotation.statusArg = null;
+      toast(t('rotRestoredToast'));
+    } catch (e) {
+      rotation.statusKey = 'rotStatusStopped';
+      rotation.statusArg = e.message;
+      toast(t('toastFailed', e.message), true);
+    } finally {
+      state.isBusy = false;
+      refreshAutoRotateView();
+    }
   }
 
   // Move target slot BACKWARDS one by one when full: Slot N -> Slot N-1 -> ... -> Slot 1 -> Slot N
@@ -976,7 +1694,6 @@
 
   function drawSpawnExact(ctx, type, x, y) {
     const img = spriteBank[type];
-
     ctx.save();
     ctx.translate(x + 0.5, y + 0.5);
 
@@ -1040,16 +1757,12 @@
 
     if (Array.isArray(data.tankSpawns)) {
       for (const sp of data.tankSpawns) {
-        if (typeof sp?.x === 'number' && typeof sp?.y === 'number') {
-          drawSpawnExact(ctx, 'tank', sp.x, sp.y);
-        }
+        if (typeof sp?.x === 'number' && typeof sp?.y === 'number') drawSpawnExact(ctx, 'tank', sp.x, sp.y);
       }
     }
     if (Array.isArray(data.crateSpawns)) {
       for (const sp of data.crateSpawns) {
-        if (typeof sp?.x === 'number' && typeof sp?.y === 'number') {
-          drawSpawnExact(ctx, 'crate', sp.x, sp.y);
-        }
+        if (typeof sp?.x === 'number' && typeof sp?.y === 'number') drawSpawnExact(ctx, 'crate', sp.x, sp.y);
       }
     }
 
@@ -1112,15 +1825,15 @@
   }
 
   // --- UI ---
-  let barEl, barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barLangBtn;
-  let backdropEl, titleEl, refreshBtn, modalLangBtn, bodyEl, toastEl, creditPrefixEl;
+  let barEl, barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barThemeBtn, barLangBtn;
+  let backdropEl, titleEl, refreshBtn, modalThemeBtn, modalLangBtn, bodyEl, toastEl, creditPrefixEl;
+  let langMenuEl = null, langMenuAnchor = null;
   let tabBtns = {};
 
   function toast(msg, isErr = false) {
     if (!toastEl) return;
     toastEl.textContent = msg;
-    toastEl.style.background = isErr ? '#d32f2f' : '#2e7d32';
-    toastEl.style.borderColor = isErr ? '#9a1b1b' : '#1b5e20';
+    toastEl.classList.toggle('is-err', !!isErr);
     toastEl.style.opacity = '1';
     clearTimeout(toastEl._t);
     toastEl._t = setTimeout(() => { toastEl.style.opacity = '0'; }, 3800);
@@ -1131,10 +1844,16 @@
     if (barImpBtn) barImpBtn.textContent = t('barImport');
     if (barLibBtn) barLibBtn.textContent = t('barLibrary', loadLibrary().length);
     if (barGrpBtn) barGrpBtn.textContent = t('barGroups', loadGroups().length);
-    if (barLangBtn) barLangBtn.textContent = t('langBtn');
+    if (barLangBtn) {
+      barLangBtn.textContent = `${t('langBtn')} ▾`;
+      barLangBtn.title = t('langTooltip');
+    }
     if (titleEl) titleEl.textContent = t('title');
     if (refreshBtn) refreshBtn.textContent = t('refresh');
-    if (modalLangBtn) modalLangBtn.textContent = t('langBtn');
+    if (modalLangBtn) {
+      modalLangBtn.textContent = `${t('langBtn')} ▾`;
+      modalLangBtn.title = t('langTooltip');
+    }
     if (creditPrefixEl) creditPrefixEl.textContent = t('madeByPrefix');
     if (tabBtns.game) tabBtns.game.textContent = t('tabGame');
     if (tabBtns.library) tabBtns.library.textContent = t('tabLibrary');
@@ -1145,72 +1864,182 @@
   function injectStyles() {
     const style = document.createElement('style');
     style.textContent = `
+      /* Official TankTrouble Light Theme (matches native Maze Creator UI) */
+      :root {
+        --tt-display-font: 'TankTrouble', 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --tt-ui-font: 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --tt-body-font: Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --tt-bar-bg: rgba(245, 246, 248, 0.96);
+        --tt-bar-border: #bfc6d0;
+        --tt-backdrop: rgba(0, 0, 0, 0.58);
+        --tt-modal-bg: #f0f2f5;
+        --tt-modal-border: #c3c9d1;
+        --tt-header-bg: linear-gradient(180deg, #ffffff 0%, #e4e8ee 100%);
+        --tt-header-border: #c8cfd8;
+        --tt-tabs-bg: #e6eaef;
+        --tt-tabs-border: #cfd5de;
+        --tt-card-bg: #ffffff;
+        --tt-card-border: #d1d7e0;
+        --tt-card-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
+        --tt-preview-bg: #e8edf3;
+        --tt-preview-border: #d3dae4;
+        --tt-text: #222830;
+        --tt-title-text: #2c343e;
+        --tt-muted: #5a6470;
+        --tt-input-bg: #ffffff;
+        --tt-input-border: #c2c9d3;
+        --tt-tab-bg: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
+        --tt-tab-border: #c2c9d3;
+        --tt-tab-text: #3c4550;
+        --tt-btn-grey-bg: linear-gradient(180deg, #ffffff 0%, #e1e5eb 100%);
+        --tt-btn-grey-border: #b5bec9;
+        --tt-btn-grey-text: #2b323b;
+        --tt-btn-grey-lip: #9aa4b2;
+        --tt-badge-bg: #e3eefc;
+        --tt-badge-text: #155aa1;
+        --tt-badge-border: #b6d3f7;
+        --tt-badge-empty-bg: #f3e8ff;
+        --tt-badge-empty-text: #6b21a8;
+        --tt-badge-empty-border: #d8b4fe;
+        --tt-pill-bg: #eef1f6;
+        --tt-pill-text: #4a535e;
+        --tt-pick-hover: #7eb5ec;
+        --tt-pick-sel-bg: #eef6ff;
+        --tt-pick-sel-border: #1c72c9;
+        --tt-rot-bg: linear-gradient(180deg, #f8fbff 0%, #eaf2fc 100%);
+        --tt-rot-border: #b6d3f7;
+        --tt-link: #1c72c9;
+      }
+
+      /* Official TankTrouble Dark Theme (same chunky 3D bevels, dark charcoal surfaces) */
+      html[data-tt-maze-theme='dark'] {
+        --tt-bar-bg: rgba(34, 39, 47, 0.96);
+        --tt-bar-border: #4d5666;
+        --tt-backdrop: rgba(0, 0, 0, 0.72);
+        --tt-modal-bg: #1e232b;
+        --tt-modal-border: #434c5c;
+        --tt-header-bg: linear-gradient(180deg, #2b323e 0%, #212731 100%);
+        --tt-header-border: #3d4656;
+        --tt-tabs-bg: #181c23;
+        --tt-tabs-border: #343c4a;
+        --tt-card-bg: #262c36;
+        --tt-card-border: #3c4556;
+        --tt-card-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        --tt-preview-bg: #323946;
+        --tt-preview-border: #485264;
+        --tt-text: #edf1f7;
+        --tt-title-text: #f4f7fb;
+        --tt-muted: #a6b0c0;
+        --tt-input-bg: #191e25;
+        --tt-input-border: #434d5e;
+        --tt-tab-bg: linear-gradient(180deg, #313846 0%, #262c37 100%);
+        --tt-tab-border: #444e60;
+        --tt-tab-text: #d5dce6;
+        --tt-btn-grey-bg: linear-gradient(180deg, #3a4250 0%, #2a303b 100%);
+        --tt-btn-grey-border: #4e586a;
+        --tt-btn-grey-text: #eef2f8;
+        --tt-btn-grey-lip: #1d222b;
+        --tt-badge-bg: #243854;
+        --tt-badge-text: #9bc5ff;
+        --tt-badge-border: #3b5d8a;
+        --tt-badge-empty-bg: #37254a;
+        --tt-badge-empty-text: #dfb8ff;
+        --tt-badge-empty-border: #5f3e82;
+        --tt-pill-bg: #303744;
+        --tt-pill-text: #c2cbd8;
+        --tt-pick-hover: #589be0;
+        --tt-pick-sel-bg: #213752;
+        --tt-pick-sel-border: #4a9df0;
+        --tt-rot-bg: linear-gradient(180deg, #273242 0%, #202937 100%);
+        --tt-rot-border: #3d5575;
+        --tt-link: #6cb4ff;
+      }
+
+      /* Prevent TankTrouble's global button/input CSS from bleeding into our UI */
+      #tt-maze-bar button,
+      #tt-maze-backdrop button,
+      #tt-lang-menu button {
+        margin: 0;
+        line-height: 1.2;
+        text-transform: none;
+        letter-spacing: 0.2px;
+      }
+
       #tt-maze-bar {
         position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
         z-index: 99998; display: none; gap: 7px; align-items: center;
         flex-wrap: nowrap; white-space: nowrap;
         padding: 5px 9px; border-radius: 9px;
-        background: rgba(245, 246, 248, 0.96);
-        border: 3px solid #bfc6d0;
+        background: var(--tt-bar-bg);
+        border: 3px solid var(--tt-bar-border);
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
-        font-family: 'TankTrouble', 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-family: var(--tt-display-font);
       }
+
       .tt-btn {
         cursor: pointer; border-radius: 7px; padding: 6px 12px;
-        font-family: 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        font-size: 13px; font-weight: 800; letter-spacing: 0.2px;
+        font-family: var(--tt-ui-font);
+        font-size: 13px; font-weight: 800;
         white-space: nowrap; flex-shrink: 0;
         transition: transform 0.08s ease, filter 0.12s ease;
         user-select: none;
       }
-      .tt-btn:hover { filter: brightness(1.06); }
-      .tt-btn:active { transform: translateY(1px); }
-      .tt-btn:disabled { opacity: 0.65; cursor: wait; }
-      .tt-btn-blue {
+      .tt-btn:hover:not(:disabled) { filter: brightness(1.07); }
+      .tt-btn:active:not(:disabled) { transform: translateY(1px); }
+      .tt-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        filter: grayscale(0.25);
+      }
+      .tt-btn-blue, .tt-btn-blue:disabled {
         background: linear-gradient(180deg, #3a96ec 0%, #1c72c9 100%);
         border: 2px solid #155aa1; color: #ffffff;
-        text-shadow: 0 1px 1px rgba(0,0,0,0.35);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
         box-shadow: 0 2px 0 #11477f;
       }
-      .tt-btn-green {
+      .tt-btn-green, .tt-btn-green:disabled {
         background: linear-gradient(180deg, #34b857 0%, #208c3d 100%);
         border: 2px solid #176c2e; color: #ffffff;
-        text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
         box-shadow: 0 2px 0 #125624;
       }
-      .tt-btn-grey {
-        background: linear-gradient(180deg, #ffffff 0%, #e1e5eb 100%);
-        border: 2px solid #b5bec9; color: #2b323b;
-        box-shadow: 0 2px 0 #9aa4b2;
+      .tt-btn-grey, .tt-btn-grey:disabled {
+        background: var(--tt-btn-grey-bg);
+        border: 2px solid var(--tt-btn-grey-border); color: var(--tt-btn-grey-text);
+        text-shadow: none;
+        box-shadow: 0 2px 0 var(--tt-btn-grey-lip);
       }
-      .tt-btn-red {
+      .tt-btn-red, .tt-btn-red:disabled {
         background: linear-gradient(180deg, #f45151 0%, #d32f2f 100%);
         border: 2px solid #a81d1d; color: #ffffff;
-        text-shadow: 0 1px 1px rgba(0,0,0,0.35);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
         box-shadow: 0 2px 0 #8a1616;
       }
       .tt-btn-sm { padding: 5px 10px; font-size: 12px; }
+
       #tt-maze-backdrop {
         position: fixed; inset: 0; z-index: 99999;
-        background: rgba(0, 0, 0, 0.58);
+        background: var(--tt-backdrop);
         display: none; align-items: center; justify-content: center;
-        font-family: Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #2b3036;
+        font-family: var(--tt-body-font); color: var(--tt-text);
       }
       #tt-maze-modal {
-        width: min(700px, 94vw); max-height: 86vh;
-        background: #f0f2f5; border: 4px solid #c3c9d1; border-radius: 12px;
+        width: min(760px, 94vw); max-height: 85vh;
+        background: var(--tt-modal-bg); border: 4px solid var(--tt-modal-border); border-radius: 12px;
         display: flex; flex-direction: column; overflow: hidden;
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
       }
+      html[data-tt-maze-theme='dark'] #tt-maze-modal { color-scheme: dark; }
+
       .tt-m-header {
-        display: flex; align-items: center; justify-content: space-between;
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
         padding: 12px 16px;
-        background: linear-gradient(180deg, #ffffff 0%, #e4e8ee 100%);
-        border-bottom: 2px solid #c8cfd8;
+        background: var(--tt-header-bg);
+        border-bottom: 2px solid var(--tt-header-border);
       }
       .tt-m-title {
-        font-family: 'TankTrouble', 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        font-size: 17px; font-weight: 800; color: #2c343e; letter-spacing: 0.3px;
+        font-family: var(--tt-display-font);
+        font-size: 17px; font-weight: 800; color: var(--tt-title-text); letter-spacing: 0.3px;
       }
       .tt-m-close {
         width: 30px; height: 30px; padding: 0; border-radius: 6px;
@@ -1219,18 +2048,21 @@
       }
       .tt-m-tabs {
         display: flex; gap: 8px; padding: 10px 16px; flex-wrap: wrap;
-        background: #e6eaef; border-bottom: 2px solid #cfd5de;
+        background: var(--tt-tabs-bg); border-bottom: 2px solid var(--tt-tabs-border);
       }
       .tt-m-tab {
         padding: 7px 14px; border-radius: 7px; cursor: pointer;
-        background: #ffffff; border: 2px solid #c2c9d3; color: #3c4550;
-        font-family: 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        background: var(--tt-tab-bg); border: 2px solid var(--tt-tab-border); color: var(--tt-tab-text);
+        font-family: var(--tt-ui-font);
         font-size: 13px; font-weight: 800; white-space: nowrap;
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
       }
+      .tt-m-tab:hover { filter: brightness(1.06); }
       .tt-m-tab.active {
         background: linear-gradient(180deg, #3a96ec 0%, #1c72c9 100%);
         border-color: #155aa1; color: #ffffff;
-        text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+        box-shadow: 0 2px 0 #11477f;
       }
       .tt-m-body {
         padding: 14px 16px; overflow-y: auto; flex: 1;
@@ -1239,54 +2071,107 @@
       .tt-m-footer {
         display: flex; align-items: center; justify-content: space-between;
         padding: 8px 16px;
-        background: #e6eaef; border-top: 2px solid #cfd5de;
-        font-size: 12px; color: #5a6470; font-weight: 700;
+        background: var(--tt-tabs-bg); border-top: 2px solid var(--tt-tabs-border);
+        font-size: 12px; color: var(--tt-muted); font-weight: 700;
       }
-      .tt-m-credit a {
-        color: #1c72c9; text-decoration: none; font-weight: 800;
-      }
+      .tt-m-credit a { color: var(--tt-link); text-decoration: none; font-weight: 800; }
       .tt-m-credit a:hover { text-decoration: underline; }
+
       .tt-m-card {
         display: flex; gap: 14px; align-items: center; padding: 10px;
-        background: #ffffff; border: 2px solid #d1d7e0; border-radius: 9px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+        background: var(--tt-card-bg); border: 2px solid var(--tt-card-border); border-radius: 9px;
+        box-shadow: var(--tt-card-shadow);
       }
+      .tt-m-card[hidden] { display: none; }
       .tt-m-group-card {
         display: flex; flex-direction: column; gap: 8px; padding: 12px;
-        background: #ffffff; border: 2px solid #d1d7e0; border-radius: 9px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+        background: var(--tt-card-bg); border: 2px solid var(--tt-card-border); border-radius: 9px;
+        box-shadow: var(--tt-card-shadow);
       }
       .tt-m-group-head {
         display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       }
       .tt-m-badge {
         display: inline-block; padding: 2px 8px; border-radius: 99px;
-        font-size: 11px; font-weight: 800; background: #e3eefc; color: #155aa1;
-        border: 1px solid #b6d3f7;
+        font-size: 11px; font-weight: 800;
+        background: var(--tt-badge-bg); color: var(--tt-badge-text); border: 1px solid var(--tt-badge-border);
       }
       .tt-m-badge-empty {
-        background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe;
+        background: var(--tt-badge-empty-bg); color: var(--tt-badge-empty-text); border-color: var(--tt-badge-empty-border);
       }
-      .tt-m-thumbs-row {
-        display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
-      }
+      .tt-m-thumbs-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
       .tt-m-more-pill {
         padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 800;
-        background: #eef1f6; color: #4a535e; border: 1.5px solid #cfd5de;
+        background: var(--tt-pill-bg); color: var(--tt-pill-text); border: 1.5px solid var(--tt-card-border);
       }
+
+      /* Quick slot-selector chips inside Library */
+      .tt-slot-strip {
+        display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+        padding: 8px 10px; border-radius: 9px;
+        background: var(--tt-card-bg); border: 2px solid var(--tt-card-border);
+      }
+      .tt-slot-chip {
+        padding: 4px 10px; border-radius: 6px; cursor: pointer;
+        font-family: var(--tt-ui-font); font-size: 11.5px; font-weight: 800;
+        background: var(--tt-btn-grey-bg); border: 2px solid var(--tt-btn-grey-border);
+        color: var(--tt-btn-grey-text); box-shadow: 0 1px 0 var(--tt-btn-grey-lip);
+        max-width: 175px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .tt-slot-chip:hover { filter: brightness(1.06); }
+      .tt-slot-chip.active {
+        background: linear-gradient(180deg, #3a96ec 0%, #1c72c9 100%);
+        border-color: #155aa1; color: #ffffff;
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+        box-shadow: 0 1px 0 #11477f;
+      }
+
+      /* Search / sort / filter bar inside Library */
+      .tt-filter-bar {
+        display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+      }
+      .tt-filter-bar .tt-m-input { flex: 2; min-width: 160px; }
+      .tt-filter-bar .tt-m-select { flex: 1; min-width: 125px; }
+
+      /* Official TankTrouble-styled Auto-Rotate card at top of My Library */
+      .tt-rot-card {
+        display: flex; flex-direction: column; gap: 9px; padding: 11px 12px;
+        background: var(--tt-rot-bg); border: 2px solid var(--tt-rot-border); border-radius: 9px;
+        box-shadow: var(--tt-card-shadow);
+      }
+      .tt-rot-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      }
+      .tt-rot-title-wrap { display: flex; align-items: center; gap: 8px; }
+      .tt-rot-led {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800;
+        background: var(--tt-pill-bg); color: var(--tt-pill-text); border: 1.5px solid var(--tt-card-border);
+      }
+      .tt-rot-led.on {
+        background: #208c3d; color: #ffffff; border-color: #176c2e;
+      }
+      .tt-rot-pool { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      .tt-rot-check {
+        display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+        border-radius: 6px; border: 1.5px solid var(--tt-card-border); background: var(--tt-card-bg);
+        font-size: 11.5px; font-weight: 700; color: var(--tt-text); cursor: pointer;
+      }
+      .tt-rot-status { font-size: 12px; font-weight: 700; color: var(--tt-muted); }
+
       .tt-m-picker-grid {
         display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-        gap: 8px; max-height: 225px; overflow-y: auto; padding: 4px 2px;
+        gap: 8px; max-height: 245px; overflow-y: auto; padding: 4px 2px;
       }
       .tt-m-pick-item {
         display: flex; gap: 8px; align-items: center; padding: 7px;
-        background: #ffffff; border: 2px solid #d1d7e0; border-radius: 8px;
+        background: var(--tt-card-bg); border: 2px solid var(--tt-card-border); border-radius: 8px;
         cursor: pointer; user-select: none; position: relative;
         transition: border-color 0.12s ease, background 0.12s ease;
       }
-      .tt-m-pick-item:hover { border-color: #7eb5ec; }
+      .tt-m-pick-item:hover { border-color: var(--tt-pick-hover); }
       .tt-m-pick-item.selected {
-        border-color: #1c72c9; background: #eef6ff;
+        border-color: var(--tt-pick-sel-border); background: var(--tt-pick-sel-bg);
       }
       .tt-m-order-pill {
         position: absolute; top: 4px; right: 5px;
@@ -1296,40 +2181,74 @@
       }
       .tt-m-preview-wrap {
         flex-shrink: 0; border-radius: 7px;
-        background: #e8edf3; border: 1.5px solid #d3dae4;
-        display: flex; align-items: center; justify-content: center;
-        overflow: hidden;
+        background: var(--tt-preview-bg); border: 1.5px solid var(--tt-preview-border);
+        display: flex; align-items: center; justify-content: center; overflow: hidden;
       }
       .tt-m-info { flex: 1; min-width: 0; }
       .tt-m-name {
-        font-family: 'Arial Rounded MT Bold', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        font-size: 15px; font-weight: 800; color: #222830;
+        font-family: var(--tt-ui-font);
+        font-size: 15px; font-weight: 800; color: var(--tt-text);
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      .tt-m-meta { font-size: 12px; color: #646e7a; margin-top: 2px; font-weight: 600; }
+      .tt-m-meta { font-size: 12px; color: var(--tt-muted); margin-top: 2px; font-weight: 600; }
       .tt-m-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .tt-muted-label { font-size: 12px; font-weight: 700; color: var(--tt-muted); }
+      .tt-preview-text { font-size: 13px; color: var(--tt-text); line-height: 1.5; font-weight: 700; white-space: pre-line; }
+      .tt-err-text { font-size: 12px; font-weight: 700; color: #e53935; display: none; }
+
       .tt-m-input, .tt-m-select, .tt-m-textarea {
         width: 100%; box-sizing: border-box;
-        background: #ffffff; color: #222830;
-        border: 2px solid #c2c9d3; border-radius: 7px;
-        padding: 8px 10px; font-size: 13px; font-weight: 600;
+        background: var(--tt-input-bg); color: var(--tt-text);
+        border: 2px solid var(--tt-input-border); border-radius: 7px;
+        padding: 7px 10px; font-size: 13px; font-weight: 600; font-family: var(--tt-body-font);
       }
       .tt-m-input:focus, .tt-m-select:focus, .tt-m-textarea:focus {
         outline: none; border-color: #1c72c9;
       }
       .tt-m-textarea {
-        min-height: 92px; font-family: ui-monospace, monospace; font-size: 12px; resize: vertical;
+        min-height: 92px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; resize: vertical;
       }
       .tt-m-note {
-        padding: 12px; background: #ffffff; border: 2px dashed #c2c9d3;
-        border-radius: 8px; font-size: 13px; color: #525c68; text-align: center;
+        padding: 12px; background: var(--tt-card-bg); border: 2px dashed var(--tt-input-border);
+        border-radius: 8px; font-size: 13px; color: var(--tt-muted); text-align: center;
       }
       #tt-maze-toast {
         position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
         z-index: 100000; padding: 9px 16px; border-radius: 8px; color: #fff;
-        border: 2px solid #1b5e20; font: 700 13px Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        background: #2e7d32; border: 2px solid #1b5e20;
+        font: 700 13px var(--tt-body-font);
         opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      }
+      #tt-maze-toast.is-err { background: #d32f2f; border-color: #9a1b1b; }
+
+      /* TankTrouble-styled Language Dropdown Menu */
+      #tt-lang-menu {
+        position: fixed; z-index: 100020; display: none;
+        flex-direction: column; gap: 4px;
+        min-width: 152px; padding: 6px; border-radius: 9px;
+        background: var(--tt-modal-bg);
+        border: 3px solid var(--tt-modal-border);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        font-family: var(--tt-ui-font);
+      }
+      .tt-lang-opt {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        width: 100%; box-sizing: border-box;
+        padding: 7px 10px; border-radius: 6px; cursor: pointer;
+        background: var(--tt-card-bg); border: 2px solid var(--tt-card-border);
+        color: var(--tt-text); font-family: var(--tt-ui-font);
+        font-size: 12.5px; font-weight: 800; text-align: left;
+        transition: filter 0.1s ease, border-color 0.1s ease;
+      }
+      .tt-lang-opt:hover { border-color: var(--tt-pick-hover); filter: brightness(1.05); }
+      .tt-lang-opt.active {
+        background: linear-gradient(180deg, #3a96ec 0%, #1c72c9 100%);
+        border-color: #155aa1; color: #ffffff;
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+      }
+      .tt-lang-opt-code {
+        font-size: 11px; opacity: 0.78; font-weight: 800;
       }
     `;
     document.head.appendChild(style);
@@ -1356,11 +2275,70 @@
     ensureSpritesLoaded();
     detectSlotLimit();
     updateStaticLabels();
+    applyTheme();
     renderBody();
+  }
+
+  function closeLangMenu() {
+    if (langMenuEl) langMenuEl.style.display = 'none';
+    if (barLangBtn) barLangBtn.setAttribute('aria-expanded', 'false');
+    if (modalLangBtn) modalLangBtn.setAttribute('aria-expanded', 'false');
+    langMenuAnchor = null;
+  }
+
+  function openLangMenu(anchorBtn) {
+    if (!langMenuEl || !anchorBtn) return;
+    if (langMenuAnchor === anchorBtn && langMenuEl.style.display === 'flex') {
+      closeLangMenu();
+      return;
+    }
+
+    langMenuEl.innerHTML = '';
+    for (const opt of LANG_OPTIONS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tt-lang-opt' + (state.lang === opt.code ? ' active' : '');
+      btn.setAttribute('role', 'menuitemradio');
+      btn.setAttribute('aria-checked', String(state.lang === opt.code));
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = opt.label;
+      const rightSpan = document.createElement('span');
+      rightSpan.className = 'tt-lang-opt-code';
+      rightSpan.textContent = state.lang === opt.code ? '✓' : opt.short;
+
+      btn.append(nameSpan, rightSpan);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setLang(opt.code);
+      });
+      langMenuEl.appendChild(btn);
+    }
+
+    langMenuEl.style.visibility = 'hidden';
+    langMenuEl.style.display = 'flex';
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const menuW = langMenuEl.offsetWidth || 156;
+    const menuH = langMenuEl.offsetHeight || 160;
+    let left = rect.right - menuW;
+    if (left < 8) left = Math.max(8, rect.left);
+    if (left + menuW > window.innerWidth - 8) left = window.innerWidth - menuW - 8;
+    let top = rect.bottom + 6;
+    if (top + menuH > window.innerHeight - 8) top = Math.max(8, rect.top - menuH - 6);
+
+    langMenuEl.style.left = `${Math.round(left)}px`;
+    langMenuEl.style.top = `${Math.round(top)}px`;
+    langMenuEl.style.visibility = 'visible';
+
+    if (barLangBtn) barLangBtn.setAttribute('aria-expanded', String(anchorBtn === barLangBtn));
+    if (modalLangBtn) modalLangBtn.setAttribute('aria-expanded', String(anchorBtn === modalLangBtn));
+    langMenuAnchor = anchorBtn;
   }
 
   function closeModal() {
     if (state.isBusy) return;
+    closeLangMenu();
     state.modalOpen = false;
     state.editingGroup = null;
     state.viewingGroupId = null;
@@ -1380,9 +2358,15 @@
     barImpBtn = makeBtn(t('barImport'), 'blue', () => openModal('import'));
     barLibBtn = makeBtn(t('barLibrary', loadLibrary().length), 'grey', () => openModal('library'));
     barGrpBtn = makeBtn(t('barGroups', loadGroups().length), 'grey', () => openModal('groups'));
-    barLangBtn = makeBtn(t('langBtn'), 'grey', toggleLang);
+    barThemeBtn = makeBtn('', 'grey', toggleTheme);
+    barLangBtn = makeBtn(`${t('langBtn')} ▾`, 'grey', (e) => {
+      e.stopPropagation();
+      openLangMenu(barLangBtn);
+    });
+    barLangBtn.setAttribute('aria-haspopup', 'menu');
+    barLangBtn.setAttribute('aria-expanded', 'false');
 
-    barEl.append(barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barLangBtn);
+    barEl.append(barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barThemeBtn, barLangBtn);
     document.body.appendChild(barEl);
 
     backdropEl = document.createElement('div');
@@ -1402,8 +2386,14 @@
     titleEl.textContent = t('title');
 
     const hRight = document.createElement('div');
-    hRight.style.cssText = 'display:flex;gap:8px;align-items:center;';
-    modalLangBtn = makeBtn(t('langBtn'), 'grey', toggleLang, true);
+    hRight.style.cssText = 'display:flex;gap:7px;align-items:center;';
+    modalThemeBtn = makeBtn('', 'grey', toggleTheme, true);
+    modalLangBtn = makeBtn(`${t('langBtn')} ▾`, 'grey', (e) => {
+      e.stopPropagation();
+      openLangMenu(modalLangBtn);
+    }, true);
+    modalLangBtn.setAttribute('aria-haspopup', 'menu');
+    modalLangBtn.setAttribute('aria-expanded', 'false');
     refreshBtn = makeBtn(t('refresh'), 'grey', () => {
       refreshGameMazes(false);
       refreshMazeCreatorInPlace();
@@ -1411,7 +2401,7 @@
 
     const closeBtn = makeBtn('✕', 'red', closeModal);
     closeBtn.classList.add('tt-m-close');
-    hRight.append(modalLangBtn, refreshBtn, closeBtn);
+    hRight.append(modalThemeBtn, modalLangBtn, refreshBtn, closeBtn);
     header.append(titleEl, hRight);
 
     const tabs = document.createElement('div');
@@ -1464,16 +2454,36 @@
     backdropEl.appendChild(modal);
     document.body.appendChild(backdropEl);
 
+    langMenuEl = document.createElement('div');
+    langMenuEl.id = 'tt-lang-menu';
+    langMenuEl.setAttribute('role', 'menu');
+    document.body.appendChild(langMenuEl);
+
     toastEl = document.createElement('div');
     toastEl.id = 'tt-maze-toast';
     document.body.appendChild(toastEl);
+
+    applyTheme();
+    updateStaticLabels();
 
     const obs = new MutationObserver(() => syncVisibility());
     obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     setInterval(syncVisibility, 400);
 
+    document.addEventListener('click', (e) => {
+      if (!langMenuAnchor) return;
+      if (langMenuEl && langMenuEl.contains(e.target)) return;
+      if (e.target === barLangBtn || e.target === modalLangBtn) return;
+      closeLangMenu();
+    });
+    window.addEventListener('resize', closeLangMenu);
+    window.addEventListener('scroll', closeLangMenu, true);
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && state.modalOpen) closeModal();
+      if (e.key === 'Escape') {
+        if (langMenuAnchor) { closeLangMenu(); return; }
+        if (state.modalOpen) closeModal();
+      }
     });
   }
 
@@ -1495,13 +2505,12 @@
 
   async function runClearAllInGame(triggerBtn) {
     if (state.isBusy) return;
+    if (!confirm(t('confirmClearAll'))) return;
     state.isBusy = true;
     const origText = triggerBtn.textContent;
     triggerBtn.disabled = true;
     try {
-      await applyMapGroup([], (msg) => {
-        triggerBtn.textContent = msg;
-      });
+      await applyMapGroup([], (msg) => { triggerBtn.textContent = msg; });
       toast(t('toastClearedAll'));
       renderBody();
     } catch (e) {
@@ -1540,7 +2549,7 @@
     const topRow = document.createElement('div');
     topRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
     const countTxt = document.createElement('span');
-    countTxt.style.cssText = 'font-size:12px;font-weight:700;color:#525c68;';
+    countTxt.className = 'tt-muted-label';
     countTxt.textContent = t('currentGameMazes', state.gameMazes.length, state.slotLimit);
 
     const topBtns = document.createElement('div');
@@ -1601,56 +2610,65 @@
     }
   }
 
+  function getFilteredLibrary(lib, groups) {
+    const group = groups.find((g) => g.id === state.libraryGroup);
+    const items = group ? lib.filter((item) => (group.mazeIds || []).includes(item.id)) : [...lib];
+    return items.sort(
+      state.librarySort === 'name'
+        ? (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
+        : (a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0)
+    );
+  }
+
   function renderLibraryTab() {
     const lib = loadLibrary();
-
-    const controls = document.createElement('div');
-    controls.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;';
-
-    const slotWrap = document.createElement('div');
-    slotWrap.style.cssText = 'display:flex;gap:6px;align-items:center;flex:1;min-width:210px;';
-    const lbl = document.createElement('span');
-    lbl.style.cssText = 'font-size:12px;font-weight:700;color:#4a535e;white-space:nowrap;';
-    lbl.textContent = t('replaceInGame');
-
-    const select = document.createElement('select');
-    select.className = 'tt-m-select';
-    select.style.maxWidth = '245px';
-
+    const groups = loadGroups();
     const canAppend = hasFreeSlot();
-    const newOpt = document.createElement('option');
-    newOpt.value = '__NEW__';
-    newOpt.textContent = t('addAsNew');
 
-    if (canAppend) select.appendChild(newOpt);
-    state.gameMazes.forEach((m, i) => {
-      const opt = document.createElement('option');
-      opt.value = String(m.mazeId);
-      opt.textContent = t('slotOption', i + 1, m.name || t('unnamed'), m.mazeId);
-      select.appendChild(opt);
-    });
-    if (!canAppend) select.appendChild(newOpt);
-
-    const validVals = Array.from(select.options).map((o) => o.value);
-    if (
-      state.libTargetSlot &&
-      validVals.includes(state.libTargetSlot) &&
-      !(state.libTargetSlot === '__NEW__' && !canAppend && state.gameMazes.length)
-    ) {
-      select.value = state.libTargetSlot;
-    } else {
-      select.value = getDefaultTargetValue();
-      state.libTargetSlot = select.value;
+    // Round Auto-Rotate pinned at the top of My Library when groups exist
+    if (groups.length) {
+      bodyEl.appendChild(renderAutoRotateCard(groups, lib));
     }
-    select.addEventListener('change', () => {
-      state.libTargetSlot = select.value;
+
+    // Ensure target slot is valid
+    const validTargets = new Set(state.gameMazes.map((m) => String(m.mazeId)));
+    if (canAppend || !state.gameMazes.length) validTargets.add('__NEW__');
+    if (!state.libTargetSlot || !validTargets.has(state.libTargetSlot)) {
+      state.libTargetSlot = getDefaultTargetValue();
+    }
+
+    // Compact TankTrouble-style target slot chip bar + backup buttons
+    const slotStrip = document.createElement('div');
+    slotStrip.className = 'tt-slot-strip';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'tt-muted-label';
+    lbl.textContent = t('replaceInGame');
+    slotStrip.appendChild(lbl);
+
+    const addSlotChip = (val, text) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'tt-slot-chip' + (state.libTargetSlot === val ? ' active' : '');
+      chip.textContent = text;
+      chip.title = text;
+      chip.addEventListener('click', () => {
+        state.libTargetSlot = val;
+        renderBody();
+      });
+      slotStrip.appendChild(chip);
+    };
+
+    if (canAppend) addSlotChip('__NEW__', t('slotFreeChip'));
+    state.gameMazes.forEach((m, i) => {
+      addSlotChip(String(m.mazeId), t('slotChip', i + 1, m.name || t('unnamed')));
     });
 
-    slotWrap.append(lbl, select);
+    const spacer = document.createElement('span');
+    spacer.style.flex = '1';
+    slotStrip.appendChild(spacer);
 
-    const backupRow = document.createElement('div');
-    backupRow.style.cssText = 'display:flex;gap:6px;';
-    backupRow.appendChild(makeBtn(t('exportAll'), 'grey', () => {
+    slotStrip.appendChild(makeBtn(t('exportAll'), 'grey', () => {
       downloadJson(`tt-maze-library-${Date.now()}.json`, {
         ttVaultFormat: 2,
         mazes: loadLibrary(),
@@ -1658,7 +2676,8 @@
       });
       toast(t('toastLibExported'));
     }, true));
-    backupRow.appendChild(makeBtn(t('restoreFile'), 'grey', () => {
+
+    slotStrip.appendChild(makeBtn(t('restoreFile'), 'grey', () => {
       const inp = document.createElement('input');
       inp.type = 'file';
       inp.accept = '.json,application/json';
@@ -1706,8 +2725,7 @@
       inp.click();
     }, true));
 
-    controls.append(slotWrap, backupRow);
-    bodyEl.appendChild(controls);
+    bodyEl.appendChild(slotStrip);
 
     if (!lib.length) {
       const n = document.createElement('div');
@@ -1717,7 +2735,80 @@
       return;
     }
 
-    lib.forEach((item, idx) => {
+    // Search + Sort + Group filter bar
+    const filterBar = document.createElement('div');
+    filterBar.className = 'tt-filter-bar';
+
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'tt-m-input tt-lib-search';
+    search.placeholder = t('searchPlaceholder');
+    search.value = state.librarySearch;
+
+    const sortSel = document.createElement('select');
+    sortSel.className = 'tt-m-select';
+    [
+      ['recent', t('sortRecent')],
+      ['name', t('sortName')],
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      sortSel.appendChild(opt);
+    });
+    sortSel.value = state.librarySort;
+    sortSel.addEventListener('change', () => {
+      state.librarySort = sortSel.value;
+      renderBody();
+    });
+
+    const grpSel = document.createElement('select');
+    grpSel.className = 'tt-m-select';
+    const allOpt = document.createElement('option');
+    allOpt.value = '';
+    allOpt.textContent = t('allGroupsOpt');
+    grpSel.appendChild(allOpt);
+    groups.forEach((g) => {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.name || t('unnamed');
+      grpSel.appendChild(opt);
+    });
+    if (!groups.some((g) => g.id === state.libraryGroup)) state.libraryGroup = '';
+    grpSel.value = state.libraryGroup;
+    grpSel.addEventListener('change', () => {
+      state.libraryGroup = grpSel.value;
+      renderBody();
+    });
+
+    filterBar.append(search, sortSel, grpSel);
+    bodyEl.appendChild(filterBar);
+
+    const viewItems = getFilteredLibrary(lib, groups);
+    const cardRefs = [];
+
+    const emptySearchNote = document.createElement('div');
+    emptySearchNote.className = 'tt-m-note';
+    emptySearchNote.textContent = t('noSearchMatches');
+    emptySearchNote.style.display = 'none';
+
+    const applySearch = () => {
+      const q = state.librarySearch.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const ref of cardRefs) {
+        const match = !q || ref.name.toLocaleLowerCase().includes(q);
+        ref.card.hidden = !match;
+        if (match) visible++;
+      }
+      emptySearchNote.style.display = visible === 0 ? 'block' : 'none';
+    };
+
+    search.addEventListener('input', () => {
+      state.librarySearch = search.value;
+      applySearch();
+    });
+
+    viewItems.forEach((item) => {
       const card = document.createElement('div');
       card.className = 'tt-m-card';
       card.appendChild(createPreviewCanvas(item.data));
@@ -1726,6 +2817,8 @@
       info.className = 'tt-m-info';
 
       const displayName = item.name || t('unnamed');
+      cardRefs.push({ card, name: displayName });
+
       const nameEl = document.createElement('div');
       nameEl.className = 'tt-m-name';
       nameEl.textContent = displayName;
@@ -1738,7 +2831,7 @@
       const actions = document.createElement('div');
       actions.className = 'tt-m-actions';
 
-      const itemKey = item.id || String(idx);
+      const itemKey = item.id;
       const isLoaded = state.sessionLoadedIds.has(itemKey);
 
       const useBtn = makeBtn(isLoaded ? t('loadedBtn') : t('useInGame'), isLoaded ? 'green' : 'blue', async () => {
@@ -1747,8 +2840,7 @@
         useBtn.disabled = true;
         useBtn.textContent = t('loadingBtn');
 
-        const selectedVal = select.value;
-        const requestedId = selectedVal === '__NEW__' ? null : Number(selectedVal);
+        const requestedId = state.libTargetSlot === '__NEW__' ? null : Number(state.libTargetSlot);
 
         try {
           const result = await saveMazeToGame(requestedId, item.name, item.data);
@@ -1786,11 +2878,31 @@
         toast(t('toastJsonDown'));
       }, true));
 
-      actions.appendChild(makeBtn(t('delete'), 'red', () => {
+      actions.appendChild(makeBtn(t('renameBtn'), 'grey', () => {
+        const val = prompt(t('renamePrompt'), item.name || '');
+        if (val === null) return;
+        const clean = val.trim().slice(0, MAX_NAME_LENGTH);
+        if (!clean) {
+          toast(t('errEmptyMazeName'), true);
+          return;
+        }
         const cur = loadLibrary();
-        const [removed] = cur.splice(idx, 1);
+        const found = cur.find((m) => m.id === item.id);
+        if (!found) return;
+        found.name = clean;
         saveLibrary(cur);
-        if (removed && removed.id) removeMazeIdFromAllGroups(removed.id);
+        renderBody();
+        toast(t('toastRenamed', clean));
+      }, true));
+
+      actions.appendChild(makeBtn(t('delete'), 'red', () => {
+        if (!confirm(t('confirmDeleteMaze', displayName))) return;
+        const cur = loadLibrary();
+        const delIdx = cur.findIndex((m) => m.id === item.id);
+        if (delIdx < 0) return;
+        cur.splice(delIdx, 1);
+        saveLibrary(cur);
+        removeMazeIdFromAllGroups(item.id);
         renderBody();
         toast(t('toastDeleted'));
       }, true));
@@ -1799,6 +2911,9 @@
       card.appendChild(info);
       bodyEl.appendChild(card);
     });
+
+    bodyEl.appendChild(emptySearchNote);
+    applySearch();
   }
 
   function pickRandomItems(arr, count) {
@@ -1834,12 +2949,10 @@
     nameInput.placeholder = t('groupNamePlaceholder');
     nameInput.maxLength = 32;
     nameInput.value = eg.name || '';
-    nameInput.addEventListener('input', () => {
-      eg.name = nameInput.value;
-    });
+    nameInput.addEventListener('input', () => { eg.name = nameInput.value; });
 
     const hint = document.createElement('div');
-    hint.style.cssText = 'font-size:12px;color:#5a6470;font-weight:600;';
+    hint.className = 'tt-muted-label';
     hint.textContent = t('groupEmptyHint');
 
     box.append(head, nameInput, hint);
@@ -1881,14 +2994,10 @@
           pick.appendChild(pill);
         }
 
-        // Unlimited selection — users can build 8P/4P libraries of any size
         pick.addEventListener('click', () => {
           const curIdx = eg.mazeIds.indexOf(item.id);
-          if (curIdx >= 0) {
-            eg.mazeIds.splice(curIdx, 1);
-          } else {
-            eg.mazeIds.push(item.id);
-          }
+          if (curIdx >= 0) eg.mazeIds.splice(curIdx, 1);
+          else eg.mazeIds.push(item.id);
           renderBody();
         });
 
@@ -1983,9 +3092,7 @@
       const byId = new Map(resolved.map((m) => [m.id, m]));
       const chosen = state.groupPickIds.map((id) => byId.get(id)).filter(Boolean);
       try {
-        const res = await applyMapGroup(chosen, (msg) => {
-          loadSelBtn.textContent = msg;
-        });
+        const res = await applyMapGroup(chosen, (msg) => { loadSelBtn.textContent = msg; });
         toast(t('toastSelectedLoaded', grp.name, res.loadedCount));
         state.groupPickIds = [];
         renderBody();
@@ -2008,9 +3115,7 @@
         const origLabel = randBtn.textContent;
         const picked = pickRandomItems(resolved, randCount);
         try {
-          const res = await applyMapGroup(picked, (msg) => {
-            randBtn.textContent = msg;
-          });
+          const res = await applyMapGroup(picked, (msg) => { randBtn.textContent = msg; });
           toast(t('toastRandomLoaded', grp.name, res.loadedCount));
           renderBody();
         } catch (e) {
@@ -2034,11 +3139,7 @@
 
     right.appendChild(makeBtn(t('editBtn'), 'grey', () => {
       if (state.isBusy) return;
-      state.editingGroup = {
-        id: grp.id,
-        name: grp.name || '',
-        mazeIds: resolved.map((m) => m.id),
-      };
+      state.editingGroup = { id: grp.id, name: grp.name || '', mazeIds: resolved.map((m) => m.id) };
       renderBody();
     }, true));
 
@@ -2054,7 +3155,7 @@
     }
 
     const hint = document.createElement('div');
-    hint.style.cssText = 'font-size:12px;color:#5a6470;font-weight:600;';
+    hint.className = 'tt-muted-label';
     hint.textContent = t('pickHint', maxSlots);
     bodyEl.appendChild(hint);
 
@@ -2066,7 +3167,6 @@
       const pick = document.createElement('div');
       const selIdx = state.groupPickIds.indexOf(item.id);
       pick.className = 'tt-m-pick-item' + (selIdx >= 0 ? ' selected' : '');
-
       pick.appendChild(createPreviewCanvas(item.data, 72, 46));
 
       const info = document.createElement('div');
@@ -2146,6 +3246,86 @@
     bodyEl.appendChild(grid);
   }
 
+  function renderAutoRotateCard(groups, lib) {
+    const card = document.createElement('div');
+    card.className = 'tt-rot-card';
+
+    const head = document.createElement('div');
+    head.className = 'tt-rot-head';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'tt-rot-title-wrap';
+    const title = document.createElement('div');
+    title.className = 'tt-m-name';
+    title.style.fontSize = '14px';
+    title.textContent = t('rotTitle');
+
+    const led = document.createElement('span');
+    led.className = 'tt-rot-led' + (rotation.enabled ? ' on' : '');
+    led.textContent = rotation.enabled ? `● ${t('rotBadgeOn')}` : `○ ${t('rotBadgeOff')}`;
+    titleWrap.append(title, led);
+
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+
+    const shuffleBtn = makeBtn(t('rotShuffleBtn'), 'blue', () => performRandomRotation(false), true);
+    shuffleBtn.disabled = rotation.enabled || state.isBusy;
+
+    const toggleBtn = makeBtn(
+      rotation.enabled ? t('rotDisableBtn') : t('rotEnableBtn'),
+      rotation.enabled ? 'red' : 'green',
+      () => (rotation.enabled ? stopAutoRotate() : startAutoRotate()),
+      true
+    );
+    toggleBtn.disabled = state.isBusy;
+
+    const restoreBtn = makeBtn(t('rotRestoreBtn'), 'grey', restoreOriginalSlots, true);
+    const hasBackup = !!getSlotBackup(detectPlayerId());
+    restoreBtn.disabled = rotation.enabled || state.isBusy || !hasBackup;
+
+    btns.append(shuffleBtn, toggleBtn, restoreBtn);
+    head.append(titleWrap, btns);
+
+    const poolRow = document.createElement('div');
+    poolRow.className = 'tt-rot-pool';
+    const poolLbl = document.createElement('span');
+    poolLbl.className = 'tt-muted-label';
+    poolLbl.textContent = t('rotPoolLabel');
+    poolRow.appendChild(poolLbl);
+
+    for (const grp of groups) {
+      const lbl = document.createElement('label');
+      lbl.className = 'tt-rot-check';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = rotationSettings.groupIds.includes(grp.id);
+      cb.disabled = rotation.enabled || state.isBusy;
+      cb.addEventListener('change', () => {
+        const set = new Set(rotationSettings.groupIds);
+        if (cb.checked) set.add(grp.id);
+        else set.delete(grp.id);
+        rotationSettings.groupIds = [...set];
+        saveRotationSettings();
+        renderBody();
+      });
+      const txt = document.createElement('span');
+      txt.textContent = `${grp.name || t('unnamed')} (${resolveGroupMazes(grp, lib).length})`;
+      lbl.append(cb, txt);
+      poolRow.appendChild(lbl);
+    }
+
+    const status = document.createElement('div');
+    status.className = 'tt-rot-status';
+    const statusText = rotation.statusArg != null ? t(rotation.statusKey, rotation.statusArg) : t(rotation.statusKey);
+    const lastText = rotation.lastLoaded.length
+      ? ' • ' + t('rotLastLoaded', rotation.lastGroup, rotation.lastLoaded.join(', '))
+      : '';
+    status.textContent = statusText + lastText;
+
+    card.append(head, poolRow, status);
+    return card;
+  }
+
   function renderGroupsTab() {
     if (state.editingGroup) {
       renderGroupEditor();
@@ -2220,9 +3400,7 @@
           randBtn.disabled = true;
           const origLabel = randBtn.textContent;
           try {
-            const res = await applyMapGroup(pickRandomItems(resolved, maxSlots), (msg) => {
-              randBtn.textContent = msg;
-            });
+            const res = await applyMapGroup(pickRandomItems(resolved, maxSlots), (msg) => { randBtn.textContent = msg; });
             toast(t('toastRandomLoaded', grp.name, res.loadedCount));
             renderBody();
           } catch (e) {
@@ -2241,9 +3419,7 @@
           firstBtn.disabled = true;
           const origLabel = firstBtn.textContent;
           try {
-            const res = await applyMapGroup(resolved.slice(0, maxSlots), (msg) => {
-              firstBtn.textContent = msg;
-            });
+            const res = await applyMapGroup(resolved.slice(0, maxSlots), (msg) => { firstBtn.textContent = msg; });
             toast(t('toastGroupLoaded', grp.name, res.loadedCount));
             renderBody();
           } catch (e) {
@@ -2262,14 +3438,9 @@
           loadBtn.disabled = true;
           const origLabel = loadBtn.textContent;
           try {
-            const res = await applyMapGroup(resolved, (msg) => {
-              loadBtn.textContent = msg;
-            });
-            if (res.truncated) {
-              toast(t('toastGroupPartialLimit', grp.name, res.loadedCount));
-            } else {
-              toast(t('toastGroupLoaded', grp.name, res.loadedCount));
-            }
+            const res = await applyMapGroup(resolved, (msg) => { loadBtn.textContent = msg; });
+            if (res.truncated) toast(t('toastGroupPartialLimit', grp.name, res.loadedCount));
+            else toast(t('toastGroupLoaded', grp.name, res.loadedCount));
             renderBody();
           } catch (e) {
             loadBtn.disabled = false;
@@ -2291,26 +3462,22 @@
         }
       }
 
-      const editBtn = makeBtn(t('editBtn'), 'grey', () => {
+      actions.appendChild(makeBtn(t('editBtn'), 'grey', () => {
         if (state.isBusy) return;
-        state.editingGroup = {
-          id: grp.id,
-          name: grp.name || '',
-          mazeIds: resolved.map((m) => m.id),
-        };
+        state.editingGroup = { id: grp.id, name: grp.name || '', mazeIds: resolved.map((m) => m.id) };
         renderBody();
-      }, true);
+      }, true));
 
-      const delBtn = makeBtn(t('delete'), 'red', () => {
+      actions.appendChild(makeBtn(t('delete'), 'red', () => {
         if (state.isBusy) return;
+        if (!confirm(t('confirmDeleteGroup', grp.name || t('unnamed')))) return;
         const cur = loadGroups();
         cur.splice(idx, 1);
         saveGroups(cur);
         renderBody();
         toast(t('toastGroupDeleted'));
-      }, true);
+      }, true));
 
-      actions.append(editBtn, delBtn);
       head.append(titleWrap, actions);
       card.appendChild(head);
 
@@ -2352,7 +3519,7 @@
     }, true));
 
     const hint = document.createElement('span');
-    hint.style.cssText = 'font-size:12px;color:#5a6470;font-weight:600;';
+    hint.className = 'tt-muted-label';
     hint.textContent = t('pasteHint');
     topRow.appendChild(hint);
 
@@ -2361,7 +3528,7 @@
     ta.placeholder = t('placeholder');
 
     const errText = document.createElement('div');
-    errText.style.cssText = 'font-size:12px;font-weight:700;color:#d32f2f;display:none;';
+    errText.className = 'tt-err-text';
 
     const previewBox = document.createElement('div');
     previewBox.className = 'tt-m-card';
@@ -2408,7 +3575,7 @@
         previewBox.innerHTML = '';
         previewBox.appendChild(createPreviewCanvas(parsed.data, 172, 108));
         const txt = document.createElement('div');
-        txt.style.cssText = 'font-size:13px;color:#2c343e;line-height:1.5;font-weight:700;white-space:pre-line;';
+        txt.className = 'tt-preview-text';
         txt.textContent = t(
           'readyPreview',
           parsed.data.tiles.length,
