@@ -8,13 +8,14 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 
 ---
 ##Screenshots
- <img width="720"  alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
-<img width="720" height="1054" alt="Screenshot 2026-12-23 at 9 36 07 AM" src="My Library" />
-<img width="720" height="1054" alt="Main Interface" src="https://github.com/user-attachments/assets/15162d6a-a8d2-4578-b7b8-58d537c3e620" />
+ <img width="720" alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
+<img width="720"  alt="MyLibrary" src="https://github.com/user-attachments/assets/08fc29a5-8b09-4bd7-87ea-e56150737a84" />
+<img width="720"  alt="Main Interface" src="https://github.com/user-attachments/assets/15162d6a-a8d2-4578-b7b8-58d537c3e620" />
 
 ## Features (v2.0.0)
 
-### Export & Import
+### Export & Import<img 
+
 
 * **Share Codes (`TTMAZE1:...`):** Copy compact share codes or download individual `.json` files for any maze.
 * **Live Import Preview:** Load a `.json` / `.txt` file or paste a share code / raw JSON to preview the rendered map, dimensions, tank count, and crate count before importing.
