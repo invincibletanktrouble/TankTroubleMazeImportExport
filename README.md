@@ -11,11 +11,15 @@ Export, import, share codes, download PNG previews, generate & mirror mazes, org
 ## Screenshots
 
 <p align="center">
-  <img width="760" alt="My Library & Auto-Rotate" src="https://github.com/user-attachments/assets/0d1ec22d-18c3-46da-a0e1-e13dd7414d2d" />
+  <img width="760" alt="My Library & Auto-Rotate" src="https://github.com/user-attachments/assets/0cc5a5f8-6cd4-46d4-8e49-bd16aea53ac6" />
+  <img width="760" " alt="Screenshot 2026-12-23 at 9 07 11 PM" src="https://github.com/user-attachments/assets/7d539910-3289-4f7b-8927-c91e30f2915a" />
+
 </p>
 <p align="center">
-  <img width="48%" alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
-  <img width="48%" alt="Main Interface" src="https://github.com/user-attachments/assets/15162d6a-a8d2-4578-b7b8-58d537c3e620" />
+  <img width="48%" alt="Map Groups" src="https://github.com/user-attachments/assets/2dd8e6a4-659b-4d98-a198-07e23b13010f" />
+  <img width="48%" alt="Main Interface" src="https://github.com/user-attachments/assets/b739d0a4-096c-471b-bd48-4e2eb0fd06ab" />
+<img width="1710" height="1069" alt="Screenshot 2026-12-23 at 9 09 10 PM" src="https://github.com/user-attachments/assets/87bbbaba-0b9d-401a-966b-70931f9a5882" />
+
 </p>
 
 ## Features (v2.1.0)
