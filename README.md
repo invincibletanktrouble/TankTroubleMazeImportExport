@@ -7,14 +7,20 @@ Export, import, share codes, manage an unlimited local maze library, organize pr
 * **Author:** [Invincible](https://github.com/invincibletanktrouble/TankTroubleMazeImportExport)
 
 ---
-##Screenshots
- <img width="720" alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
-<img width="720"  alt="MyLibrary" src="https://github.com/user-attachments/assets/08fc29a5-8b09-4bd7-87ea-e56150737a84" />
-<img width="720"  alt="Main Interface" src="https://github.com/user-attachments/assets/15162d6a-a8d2-4578-b7b8-58d537c3e620" />
+## Screenshots
+
+<p align="center">
+  <img width="760" alt="My Library & Auto-Rotate" src="https://github.com/user-attachments/assets/08fc29a5-8b09-4bd7-87ea-e56150737a84" />
+</p>
+<p align="center">
+  <img width="48%" alt="Map Groups" src="https://github.com/user-attachments/assets/6a7a415a-a807-4bac-8e4b-cd7c79bd8b8d" />
+  <img width="48%" alt="Main Interface" src="https://github.com/user-attachments/assets/15162d6a-a8d2-4578-b7b8-58d537c3e620" />
+</p>
 
 ## Features (v2.0.0)
 
-### Export & Import<img 
+### Export & Import
+
 
 
 * **Share Codes (`TTMAZE1:...`):** Copy compact share codes or download individual `.json` files for any maze.
