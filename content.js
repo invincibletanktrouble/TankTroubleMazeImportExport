@@ -18,6 +18,7 @@
           });
           if (val && typeof val === 'object' && typeof val._loadMazes === 'function') {
             mazeCreatorOverlay = val;
+            try { ensureOverlayEditHooks(val); } catch (_) {}
             try { delete Object.prototype.MazeCreatorOverlay; } catch (_) {}
           }
         },
@@ -25,7 +26,7 @@
     }
   } catch (_) {}
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.1.0';
   const REPO_URL = 'https://github.com/invincibletanktrouble/TankTroubleMazeImportExport';
 
   // Original storage keys preserved for seamless v1.x -> v2.0 upgrade
@@ -50,9 +51,11 @@
   const WALL_COLOUR_BRIGHTNESS = 0.8;
   const THUMBNAIL_MARGIN = 0.25;
   const MAX_NAME_LENGTH = 24;
+  const MAX_MAZE_WIDTH = 16;
+  const MAX_MAZE_HEIGHT = 10;
   const PREMIUM_MAX_SLOTS = 20;
   const ROTATION_SLOT_COUNT = 3;
-  const ROTATION_COOLDOWN_MS = 8000;
+  const ROTATION_COOLDOWN_MS = 4000;
 
   const LANG_ORDER = ['en', 'zh', 'vi', 'ru'];
   const LANG_OPTIONS = [
@@ -156,26 +159,27 @@
       rotBadgeOff: 'OFF',
       rotPoolLabel: 'Pool:',
       rotAllGroups: 'All Groups',
+      rotAllLibrary: 'All Library',
       rotNoMatchingGroups: 'No matching groups',
-      rotShuffleBtn: 'Shuffle 3 Now',
+      rotShuffleBtn: 'Swap 1 Now',
       rotEnableBtn: 'Enable Auto-Rotate',
       rotDisableBtn: 'Stop Auto-Rotate',
       rotRestoreBtn: 'Restore Original Slots',
-      rotStatusOff: 'Swaps 3 random maps automatically at each round countdown.',
-      rotStatusWaiting: 'Listening for next round countdown...',
+      rotStatusOff: 'Replaces 1 used map (#1–#max) with a random map after each round.',
+      rotStatusWaiting: 'Waiting for one of your maps to be played...',
       rotStatusUpdating: (g) => `Swapping slots from "${g}"...`,
-      rotStatusLoaded: 'Loaded 3 random maps.',
+      rotStatusLoaded: 'Replaced 1 random map.',
       rotStatusStopped: (msg) => `Stopped: ${msg}`,
       rotStatusRestored: 'Original slots restored.',
       rotLastLoaded: (g, names) => (g ? `Last (${g}): ${names}` : `Last: ${names}`),
-      rotNeed3Mazes: 'Pick groups with at least 3 distinct library mazes.',
-      rotNeed3Slots: 'Could not confirm at least 3 maze slots on this account.',
+      rotNeed3Mazes: 'Pick groups with at least 1 library maze.',
+      rotNeed3Slots: 'Could not confirm any maze slots on this account.',
       rotPlayerChanged: 'Account changed — Auto-Rotate stopped.',
       rotNoBackup: 'No original-slot backup found for this account.',
       rotConfirmRestore: (n, dt) => `Restore ${n} original slot(s) backed up on ${dt}? Current in-game slots will be replaced.`,
       rotEnabledToast: 'Auto-Rotate enabled! Original slots backed up locally.',
       rotDisabledToast: 'Auto-Rotate stopped.',
-      rotRandomDoneToast: 'Shuffled 3 random maps into slots!',
+      rotRandomDoneToast: 'Replaced 1 map with a random library maze!',
       rotRestoredToast: 'Restored original in-game slots!',
       progressBackup: 'Backing up...',
       progressLoading: (i, total) => `Loading ${i}/${total}...`,
@@ -232,6 +236,71 @@
       toastClearedAll: 'Cleared all in-game mazes (backed up to My Library)!',
       toastCurrentSavedGroup: (name, n) => `Saved ${n} in-game map(s) as group "${name}"!`,
       toastNoGameToSave: 'No in-game mazes to save as a group.',
+      favOnlyOpt: (n) => `★ Favorites (${n})`,
+      favTooltipAdd: 'Add to Favorites',
+      favTooltipRemove: 'Remove from Favorites',
+      duplicateBtn: 'Duplicate',
+      toastDuplicated: (name) => `Duplicated as "${name}"!`,
+      pngShort: 'PNG',
+      toastPngDown: 'PNG image downloaded!',
+      toastPngFail: (m) => `PNG export failed: ${m}`,
+      colorsBtn: 'Colors',
+      colorsTitle: 'Swap Maze Colors',
+      colorFloorLabel: 'Floor Color',
+      colorWallLabel: 'Wall Color',
+      colorKeep: 'Keep',
+      colorShuffleBtn: 'Shuffle Colors',
+      colorRandomBtn: 'Random Solid',
+      colorSwapFWBtn: 'Swap F ↔ W',
+      colorResetBtn: 'Reset',
+      colorApplyBtn: 'Apply',
+      toastColorsUpdated: (name) => `Updated colors for "${name}"!`,
+      toastColorsApplied: 'Colors applied to editor!',
+      edMirrorLR: '⇆ Mirror L→R',
+      edMirrorTB: '⇅ Mirror T→B',
+      edRotate90: '⟳ Rotate 90°',
+      edColors: 'Colors',
+      edRandom: '🎲 Random',
+      randomMazeBtn: '🎲 Random Maze',
+      toastRandomMaze: (dims, tanks) => `Generated random ${dims} maze (${tanks} tanks)!`,
+      toastMirroredLR: (t) => `Mirrored Left→Right (${t} tank${t === 1 ? '' : 's'})!`,
+      toastMirroredTB: (t) => `Mirrored Top→Bottom (${t} tank${t === 1 ? '' : 's'})!`,
+      toastRotated90: 'Rotated 90° clockwise!',
+      errEmptyTransform: 'Add at least one tile before using editor tools.',
+      errRotateTooBig: (w, h) => `Cannot rotate: ${w}×${h} exceeds TankTrouble's 16×10 limit.`,
+      edLibraryBtn: 'Library',
+      autoGroupsBtn: '⚡ Auto Groups',
+      autoBadge: 'AUTO',
+      autoGrp2p: '2P Maps',
+      autoGrp4p: '4P Maps',
+      autoGrp6p: '6P Maps',
+      autoGrp8p: '8P Maps',
+      autoGrpFav: '★ Favorites',
+      toastAutoGroupsReady: (created, synced) =>
+        created
+          ? `Created ${created} Auto Group(s) & synced ${synced} total!`
+          : `Synced all ${synced} Auto Groups!`,
+      toastMirroredDoubledLR: (dims, t) => `Mirrored L→R to ${dims} (${t} tank${t === 1 ? '' : 's'})!`,
+      toastMirroredDoubledTB: (dims, t) => `Mirrored T→B to ${dims} (${t} tank${t === 1 ? '' : 's'})!`,
+      rotTankAny: 'Tanks: Any',
+      rotTank2to4: '2–4 Tanks',
+      rotTank4plus: '4+ Tanks',
+      rotTank6plus: '6+ Tanks',
+      rotPoolReady: (n) => `${n} ready`,
+      rotNoTankMatch: 'No mazes match the selected tank-count filter.',
+      dropzoneTitle: 'Drag & drop .JSON / .TXT files here',
+      dropzoneSub: 'Supports single files, multiple files, library packs, or multi-line TTMAZE1:... codes',
+      bulkSummary: (n, sk) =>
+        sk ? `Bulk Import: ${n} ready • ${sk} skipped` : `Bulk Import: ${n} maze(s) ready`,
+      bulkSaveLib: 'Save All to My Library',
+      bulkSaveLibAndGroup: 'Save to My Library + New Group',
+      bulkGroupPlaceholder: 'New group name',
+      bulkDefaultGroupName: (n) => `Imported Pack (${n})`,
+      bulkImportBtn: (n) => `Import All (${n})`,
+      toastBulkImported: (added, total, grpName) =>
+        grpName
+          ? `Imported ${added} new (${total} total) into group "${grpName}"!`
+          : `Imported ${added} new maze(s) (${total} total checked)!`,
       promptCopy: 'Copy share code:',
     },
     zh: {
@@ -326,26 +395,27 @@
       rotBadgeOff: '关闭',
       rotPoolLabel: '抽取范围：',
       rotAllGroups: '全部地图组',
+      rotAllLibrary: '全部地图库',
       rotNoMatchingGroups: '无匹配分组',
-      rotShuffleBtn: '立即随机 3 张',
+      rotShuffleBtn: '立即替换 1 张',
       rotEnableBtn: '开启自动轮换',
       rotDisableBtn: '停止自动轮换',
       rotRestoreBtn: '恢复原始槽位',
-      rotStatusOff: '每回合开始倒计时自动随机更换 3 张地图。',
-      rotStatusWaiting: '正在等待下一回合倒计时...',
+      rotStatusOff: '每回合后将已使用的地图（#1–#max）替换为 1 张随机地图。',
+      rotStatusWaiting: '正在等待你的自定义地图被选中...',
       rotStatusUpdating: (g) => `正在从“${g}”更新槽位...`,
-      rotStatusLoaded: '已载入 3 张随机地图。',
+      rotStatusLoaded: '已替换 1 张随机地图。',
       rotStatusStopped: (msg) => `已停止：${msg}`,
       rotStatusRestored: '已恢复原始槽位。',
       rotLastLoaded: (g, names) => (g ? `上次 (${g})：${names}` : `上次：${names}`),
-      rotNeed3Mazes: '请选择至少包含 3 张不同地图的分组。',
-      rotNeed3Slots: '无法确认当前账号拥有至少 3 个地图槽位。',
+      rotNeed3Mazes: '请选择至少包含 1 张地图的分组。',
+      rotNeed3Slots: '无法确认当前账号拥有可用的地图槽位。',
       rotPlayerChanged: '检测到账号切换，已停止自动轮换。',
       rotNoBackup: '未找到当前账号的原始槽位备份。',
       rotConfirmRestore: (n, dt) => `确定恢复备份于 ${dt} 的 ${n} 张原始槽位地图吗？当前游戏槽位将被替换。`,
       rotEnabledToast: '自动轮换已开启！原槽位已自动备份到本地。',
       rotDisabledToast: '自动轮换已停止。',
-      rotRandomDoneToast: '已随机载入 3 张地图！',
+      rotRandomDoneToast: '已用随机地图替换 1 个槽位！',
       rotRestoredToast: '已恢复原始游戏槽位！',
       progressBackup: '正在备份...',
       progressLoading: (i, total) => `载入中 ${i}/${total}...`,
@@ -401,6 +471,71 @@
       toastClearedAll: '已清空所有游戏内地图（原地图已自动备份）！',
       toastCurrentSavedGroup: (name, n) => `已将当前 ${n} 张地图保存为地图组“${name}”！`,
       toastNoGameToSave: '当前游戏内没有可保存的地图。',
+      favOnlyOpt: (n) => `★ 仅收藏 (${n})`,
+      favTooltipAdd: '加入收藏',
+      favTooltipRemove: '取消收藏',
+      duplicateBtn: '复制副本',
+      toastDuplicated: (name) => `已复制为“${name}”！`,
+      pngShort: 'PNG',
+      toastPngDown: 'PNG 图片已下载！',
+      toastPngFail: (m) => `PNG 导出失败：${m}`,
+      colorsBtn: '配色',
+      colorsTitle: '一键替换地图配色',
+      colorFloorLabel: '地板颜色',
+      colorWallLabel: '墙壁颜色',
+      colorKeep: '保持原色',
+      colorShuffleBtn: '随机打乱配色',
+      colorRandomBtn: '随机纯色',
+      colorSwapFWBtn: '地板 ↔ 墙壁',
+      colorResetBtn: '重置',
+      colorApplyBtn: '应用',
+      toastColorsUpdated: (name) => `已更新“${name}”的配色！`,
+      toastColorsApplied: '配色已应用到编辑器！',
+      edMirrorLR: '⇆ 左右镜像',
+      edMirrorTB: '⇅ 上下镜像',
+      edRotate90: '⟳ 旋转 90°',
+      edColors: '配色',
+      edRandom: '🎲 随机生成',
+      randomMazeBtn: '🎲 随机地图',
+      toastRandomMaze: (dims, tanks) => `已生成随机 ${dims} 地图（${tanks} 坦克）！`,
+      toastMirroredLR: (t) => `已左右镜像（${t} 辆坦克）！`,
+      toastMirroredTB: (t) => `已上下镜像（${t} 辆坦克）！`,
+      toastRotated90: '已顺时针旋转 90°！',
+      errEmptyTransform: '请先放置至少一个地块后再使用编辑工具。',
+      errRotateTooBig: (w, h) => `无法旋转：${w}×${h} 超出 TankTrouble 的 16×10 上限。`,
+      edLibraryBtn: '地图库',
+      autoGroupsBtn: '⚡ 自动分组',
+      autoBadge: '自动',
+      autoGrp2p: '2P 地图',
+      autoGrp4p: '4P 地图',
+      autoGrp6p: '6P 地图',
+      autoGrp8p: '8P 地图',
+      autoGrpFav: '★ 我的收藏',
+      toastAutoGroupsReady: (created, synced) =>
+        created
+          ? `已创建 ${created} 个自动分组并同步共 ${synced} 个分组！`
+          : `已同步全部 ${synced} 个自动分组！`,
+      toastMirroredDoubledLR: (dims, t) => `已左右镜像扩展为 ${dims}（${t} 辆坦克）！`,
+      toastMirroredDoubledTB: (dims, t) => `已上下镜像扩展为 ${dims}（${t} 辆坦克）！`,
+      rotTankAny: '坦克：不限',
+      rotTank2to4: '2–4 坦克',
+      rotTank4plus: '4+ 坦克',
+      rotTank6plus: '6+ 坦克',
+      rotPoolReady: (n) => `${n} 张可用`,
+      rotNoTankMatch: '没有符合所选坦克数量筛选的地图。',
+      dropzoneTitle: '拖拽 .JSON / .TXT 文件到这里',
+      dropzoneSub: '支持单文件、多文件、备份包或多行 TTMAZE1:... 分享码',
+      bulkSummary: (n, sk) =>
+        sk ? `批量导入：${n} 张就绪 • 跳过 ${sk} 个` : `批量导入：${n} 张地图就绪`,
+      bulkSaveLib: '全部保存到我的地图库',
+      bulkSaveLibAndGroup: '保存到地图库 + 新建地图组',
+      bulkGroupPlaceholder: '新地图组名称',
+      bulkDefaultGroupName: (n) => `导入合集 (${n})`,
+      bulkImportBtn: (n) => `全部导入 (${n})`,
+      toastBulkImported: (added, total, grpName) =>
+        grpName
+          ? `已导入 ${added} 张新地图（共 ${total} 张）到地图组“${grpName}”！`
+          : `已导入 ${added} 张新地图（共检查 ${total} 张）！`,
       promptCopy: '复制分享码：',
     },
     vi: {
@@ -495,26 +630,27 @@
       rotBadgeOff: 'TẮT',
       rotPoolLabel: 'Nguồn:',
       rotAllGroups: 'Tất cả nhóm',
+      rotAllLibrary: 'Toàn bộ Thư viện',
       rotNoMatchingGroups: 'Không có nhóm phù hợp',
-      rotShuffleBtn: 'Đổi 3 map ngay',
+      rotShuffleBtn: 'Đổi 1 map ngay',
       rotEnableBtn: 'Bật Tự xoay',
       rotDisableBtn: 'Tắt Tự xoay',
       rotRestoreBtn: 'Khôi phục ô gốc',
-      rotStatusOff: 'Tự động đổi 3 map ngẫu nhiên khi bắt đầu đếm ngược mỗi ván.',
-      rotStatusWaiting: 'Đang chờ đếm ngược ván tiếp theo...',
+      rotStatusOff: 'Thay 1 map đã dùng (#1–#max) bằng 1 map ngẫu nhiên sau mỗi ván.',
+      rotStatusWaiting: 'Đang chờ một map của bạn được chơi...',
       rotStatusUpdating: (g) => `Đang cập nhật ô từ "${g}"...`,
-      rotStatusLoaded: 'Đã nạp 3 map ngẫu nhiên.',
+      rotStatusLoaded: 'Đã thay 1 map ngẫu nhiên.',
       rotStatusStopped: (msg) => `Đã dừng: ${msg}`,
       rotStatusRestored: 'Đã khôi phục các ô gốc.',
       rotLastLoaded: (g, names) => (g ? `Gần nhất (${g}): ${names}` : `Gần nhất: ${names}`),
-      rotNeed3Mazes: 'Hãy chọn các nhóm có ít nhất 3 map khác nhau.',
-      rotNeed3Slots: 'Không xác nhận được tài khoản có ít nhất 3 ô map.',
+      rotNeed3Mazes: 'Hãy chọn nguồn có ít nhất 1 map trong Thư viện.',
+      rotNeed3Slots: 'Không xác nhận được ô map nào trên tài khoản này.',
       rotPlayerChanged: 'Tài khoản đã thay đổi — đã dừng Tự xoay.',
       rotNoBackup: 'Không có bản sao lưu ô gốc cho tài khoản này.',
       rotConfirmRestore: (n, dt) => `Khôi phục ${n} map gốc đã sao lưu lúc ${dt}? Các ô hiện tại sẽ bị ghi đè.`,
       rotEnabledToast: 'Đã bật Tự xoay! Các ô gốc đã được sao lưu cục bộ.',
       rotDisabledToast: 'Đã tắt Tự xoay.',
-      rotRandomDoneToast: 'Đã nạp 3 map ngẫu nhiên!',
+      rotRandomDoneToast: 'Đã thay 1 map bằng map ngẫu nhiên trong Thư viện!',
       rotRestoredToast: 'Đã khôi phục các ô map gốc!',
       progressBackup: 'Đang sao lưu...',
       progressLoading: (i, total) => `Đang nạp ${i}/${total}...`,
@@ -570,6 +706,71 @@
       toastClearedAll: 'Đã xóa toàn bộ map trong game (đã sao lưu vào Thư viện)!',
       toastCurrentSavedGroup: (name, n) => `Đã lưu ${n} map trong game thành nhóm "${name}"!`,
       toastNoGameToSave: 'Không có map nào trong game để lưu thành nhóm.',
+      favOnlyOpt: (n) => `★ Yêu thích (${n})`,
+      favTooltipAdd: 'Thêm vào Yêu thích',
+      favTooltipRemove: 'Bỏ Yêu thích',
+      duplicateBtn: 'Nhân bản',
+      toastDuplicated: (name) => `Đã nhân bản thành "${name}"!`,
+      pngShort: 'PNG',
+      toastPngDown: 'Đã tải ảnh PNG!',
+      toastPngFail: (m) => `Xuất PNG thất bại: ${m}`,
+      colorsBtn: 'Màu sắc',
+      colorsTitle: 'Đổi màu Map',
+      colorFloorLabel: 'Màu sàn',
+      colorWallLabel: 'Màu tường',
+      colorKeep: 'Giữ nguyên',
+      colorShuffleBtn: 'Đảo màu',
+      colorRandomBtn: 'Ngẫu nhiên',
+      colorSwapFWBtn: 'Đổi Sàn ↔ Tường',
+      colorResetBtn: 'Đặt lại',
+      colorApplyBtn: 'Áp dụng',
+      toastColorsUpdated: (name) => `Đã cập nhật màu cho "${name}"!`,
+      toastColorsApplied: 'Đã áp dụng màu vào trình sửa!',
+      edMirrorLR: '⇆ Đối xứng Trái→Phải',
+      edMirrorTB: '⇅ Đối xứng Trên→Dưới',
+      edRotate90: '⟳ Xoay 90°',
+      edColors: 'Màu sắc',
+      edRandom: '🎲 Ngẫu nhiên',
+      randomMazeBtn: '🎲 Map ngẫu nhiên',
+      toastRandomMaze: (dims, tanks) => `Đã tạo map ngẫu nhiên ${dims} (${tanks} xe tăng)!`,
+      toastMirroredLR: (t) => `Đã đối xứng Trái→Phải (${t} xe tăng)!`,
+      toastMirroredTB: (t) => `Đã đối xứng Trên→Dưới (${t} xe tăng)!`,
+      toastRotated90: 'Đã xoay 90° theo chiều kim đồng hồ!',
+      errEmptyTransform: 'Hãy thêm ít nhất 1 ô trước khi dùng công cụ.',
+      errRotateTooBig: (w, h) => `Không thể xoay: ${w}×${h} vượt quá giới hạn 16×10 của game.`,
+      edLibraryBtn: 'Thư viện',
+      autoGroupsBtn: '⚡ Nhóm tự động',
+      autoBadge: 'TỰ ĐỘNG',
+      autoGrp2p: 'Map 2P',
+      autoGrp4p: 'Map 4P',
+      autoGrp6p: 'Map 6P',
+      autoGrp8p: 'Map 8P',
+      autoGrpFav: '★ Yêu thích',
+      toastAutoGroupsReady: (created, synced) =>
+        created
+          ? `Đã tạo ${created} nhóm tự động & đồng bộ tổng ${synced} nhóm!`
+          : `Đã đồng bộ cả ${synced} nhóm tự động!`,
+      toastMirroredDoubledLR: (dims, t) => `Đã đối xứng Trái→Phải thành ${dims} (${t} xe tăng)!`,
+      toastMirroredDoubledTB: (dims, t) => `Đã đối xứng Trên→Dưới thành ${dims} (${t} xe tăng)!`,
+      rotTankAny: 'Số tăng: Mọi',
+      rotTank2to4: '2–4 Tăng',
+      rotTank4plus: '4+ Tăng',
+      rotTank6plus: '6+ Tăng',
+      rotPoolReady: (n) => `${n} sẵn sàng`,
+      rotNoTankMatch: 'Không có map nào khớp bộ lọc số xe tăng.',
+      dropzoneTitle: 'Kéo thả file .JSON / .TXT vào đây',
+      dropzoneSub: 'Hỗ trợ nhiều file, gói sao lưu, hoặc nhiều dòng mã TTMAZE1:...',
+      bulkSummary: (n, sk) =>
+        sk ? `Nhập hàng loạt: ${n} sẵn sàng • bỏ qua ${sk}` : `Nhập hàng loạt: ${n} map sẵn sàng`,
+      bulkSaveLib: 'Lưu tất cả vào Thư viện',
+      bulkSaveLibAndGroup: 'Lưu vào Thư viện + Nhóm mới',
+      bulkGroupPlaceholder: 'Tên nhóm mới',
+      bulkDefaultGroupName: (n) => `Bộ nhập (${n})`,
+      bulkImportBtn: (n) => `Nhập tất cả (${n})`,
+      toastBulkImported: (added, total, grpName) =>
+        grpName
+          ? `Đã nhập ${added} map mới (tổng ${total}) vào nhóm "${grpName}"!`
+          : `Đã nhập ${added} map mới (kiểm tra ${total})!`,
       promptCopy: 'Sao chép mã chia sẻ:',
     },
     ru: {
@@ -665,26 +866,27 @@
       rotBadgeOff: 'ВЫКЛ',
       rotPoolLabel: 'Пул:',
       rotAllGroups: 'Все группы',
+      rotAllLibrary: 'Вся библиотека',
       rotNoMatchingGroups: 'Нет подходящих групп',
-      rotShuffleBtn: 'Сменить 3 сейчас',
+      rotShuffleBtn: 'Сменить 1 сейчас',
       rotEnableBtn: 'Включить автосмену',
       rotDisableBtn: 'Остановить автосмену',
       rotRestoreBtn: 'Вернуть исходные слоты',
-      rotStatusOff: 'Автоматически меняет 3 случайные карты на отсчёте каждого раунда.',
-      rotStatusWaiting: 'Ожидание отсчёта следующего раунда...',
+      rotStatusOff: 'Заменяет 1 сыгранную карту (#1–#max) на случайную после каждого раунда.',
+      rotStatusWaiting: 'Ожидание раунда на одной из ваших карт...',
       rotStatusUpdating: (g) => `Обновление слотов из «${g}»...`,
-      rotStatusLoaded: 'Загружены 3 случайные карты.',
+      rotStatusLoaded: 'Заменена 1 случайная карта.',
       rotStatusStopped: (msg) => `Остановлено: ${msg}`,
       rotStatusRestored: 'Исходные слоты восстановлены.',
       rotLastLoaded: (g, names) => (g ? `Последнее (${g}): ${names}` : `Последнее: ${names}`),
-      rotNeed3Mazes: 'Выберите группы минимум с 3 разными картами из Библиотеки.',
-      rotNeed3Slots: 'Не удалось подтвердить наличие минимум 3 слотов на этом аккаунте.',
+      rotNeed3Mazes: 'Выберите пул минимум с 1 картой из Библиотеки.',
+      rotNeed3Slots: 'Не удалось подтвердить наличие слотов карт на этом аккаунте.',
       rotPlayerChanged: 'Аккаунт изменился — автосмена остановлена.',
       rotNoBackup: 'Резервная копия исходных слотов для этого аккаунта не найдена.',
       rotConfirmRestore: (n, dt) => `Восстановить исходные слоты (${n}) из копии от ${dt}? Текущие карты в игре будут заменены.`,
       rotEnabledToast: 'Автосмена включена! Исходные слоты сохранены локально.',
       rotDisabledToast: 'Автосмена остановлена.',
-      rotRandomDoneToast: 'В слоты загружены 3 случайные карты!',
+      rotRandomDoneToast: '1 слот заменён случайной картой из Библиотеки!',
       rotRestoredToast: 'Исходные слоты в игре восстановлены!',
       progressBackup: 'Резервное копирование...',
       progressLoading: (i, total) => `Загрузка ${i}/${total}...`,
@@ -742,6 +944,71 @@
       toastClearedAll: 'Все карты в игре очищены (сохранены в Библиотеку)!',
       toastCurrentSavedGroup: (name, n) => `Текущие карты (${n}) сохранены как группа «${name}»!`,
       toastNoGameToSave: 'Нет карт в игре для сохранения в группу.',
+      favOnlyOpt: (n) => `★ Избранные (${n})`,
+      favTooltipAdd: 'В избранное',
+      favTooltipRemove: 'Убрать из избранного',
+      duplicateBtn: 'Дублировать',
+      toastDuplicated: (name) => `Создана копия «${name}»!`,
+      pngShort: 'PNG',
+      toastPngDown: 'Изображение PNG скачано!',
+      toastPngFail: (m) => `Ошибка экспорта PNG: ${m}`,
+      colorsBtn: 'Цвета',
+      colorsTitle: 'Смена цветов карты',
+      colorFloorLabel: 'Цвет пола',
+      colorWallLabel: 'Цвет стен',
+      colorKeep: 'Оставить',
+      colorShuffleBtn: 'Перемешать цвета',
+      colorRandomBtn: 'Случайный цвет',
+      colorSwapFWBtn: 'Пол ↔ Стены',
+      colorResetBtn: 'Сброс',
+      colorApplyBtn: 'Применить',
+      toastColorsUpdated: (name) => `Цвета для «${name}» обновлены!`,
+      toastColorsApplied: 'Цвета применены в редакторе!',
+      edMirrorLR: '⇆ Зеркало Л→П',
+      edMirrorTB: '⇅ Зеркало В→Н',
+      edRotate90: '⟳ Поворот 90°',
+      edColors: 'Цвета',
+      edRandom: '🎲 Случайная',
+      randomMazeBtn: '🎲 Случайная карта',
+      toastRandomMaze: (dims, tanks) => `Сгенерирована случайная карта ${dims} (танков: ${tanks})!`,
+      toastMirroredLR: (t) => `Отражено слева направо (танков: ${t})!`,
+      toastMirroredTB: (t) => `Отражено сверху вниз (танков: ${t})!`,
+      toastRotated90: 'Повёрнуто на 90° по часовой!',
+      errEmptyTransform: 'Добавьте хотя бы один тайл перед преобразованием.',
+      errRotateTooBig: (w, h) => `Нельзя повернуть: ${w}×${h} превышает лимит 16×10.`,
+      edLibraryBtn: 'Библиотека',
+      autoGroupsBtn: '⚡ Автогруппы',
+      autoBadge: 'АВТО',
+      autoGrp2p: 'Карты 2P',
+      autoGrp4p: 'Карты 4P',
+      autoGrp6p: 'Карты 6P',
+      autoGrp8p: 'Карты 8P',
+      autoGrpFav: '★ Избранные',
+      toastAutoGroupsReady: (created, synced) =>
+        created
+          ? `Создано автогрупп: ${created} (всего синхронизировано: ${synced})!`
+          : `Все автогруппы синхронизированы (${synced})!`,
+      toastMirroredDoubledLR: (dims, t) => `Отражено Л→П до ${dims} (танков: ${t})!`,
+      toastMirroredDoubledTB: (dims, t) => `Отражено В→Н до ${dims} (танков: ${t})!`,
+      rotTankAny: 'Танки: все',
+      rotTank2to4: '2–4 танка',
+      rotTank4plus: '4+ танка',
+      rotTank6plus: '6+ танков',
+      rotPoolReady: (n) => `готово: ${n}`,
+      rotNoTankMatch: 'Нет карт под выбранный фильтр по танкам.',
+      dropzoneTitle: 'Перетащите файлы .JSON / .TXT сюда',
+      dropzoneSub: 'Поддерживаются несколько файлов, пакеты или коды TTMAZE1:... построчно',
+      bulkSummary: (n, sk) =>
+        sk ? `Массовый импорт: ${n} готово • пропущено ${sk}` : `Массовый импорт: готово карт: ${n}`,
+      bulkSaveLib: 'Сохранить все в Библиотеку',
+      bulkSaveLibAndGroup: 'В Библиотеку + новая группа',
+      bulkGroupPlaceholder: 'Название новой группы',
+      bulkDefaultGroupName: (n) => `Импорт (${n})`,
+      bulkImportBtn: (n) => `Импортировать все (${n})`,
+      toastBulkImported: (added, total, grpName) =>
+        grpName
+          ? `Импортировано новых: ${added} (всего ${total}) в группу «${grpName}»!`
+          : `Импортировано новых карт: ${added} (проверено ${total})!`,
       promptCopy: 'Скопируйте код карты:',
     },
   };
@@ -763,12 +1030,17 @@
     }
   }
 
+  const VALID_TANK_FILTERS = ['any', '2-4', '4+', '6+'];
+
   function loadRotationSettings() {
     try {
       const parsed = JSON.parse(localStorage.getItem(ROTATION_SETTINGS_KEY) || '{}');
-      return { groupIds: Array.isArray(parsed.groupIds) ? parsed.groupIds : [] };
+      return {
+        groupIds: Array.isArray(parsed.groupIds) ? parsed.groupIds : [],
+        tankFilter: VALID_TANK_FILTERS.includes(parsed.tankFilter) ? parsed.tankFilter : 'any',
+      };
     } catch (_) {
-      return { groupIds: [] };
+      return { groupIds: [], tankFilter: 'any' };
     }
   }
 
@@ -801,6 +1073,9 @@
     librarySort: 'recent',
     libraryGroup: '',
     libraryEditSession: null,
+    editorOpen: false,
+    activeEditorMazeMeta: null,
+    pendingBulkImport: null,
     isBusy: false,
   };
 
@@ -813,6 +1088,10 @@
     lastLoaded: [],
     lastGroup: '',
     lastCountdownAt: 0,
+    usedMazeIds: new Set(),
+    lastRoundMazeId: null,
+    currentRoundMazeId: null,
+    pendingTimer: null,
   };
 
   // Passive read-only WebSocket listener — active only while Auto-Rotate is enabled
@@ -822,11 +1101,18 @@
       construct(target, args, newTarget) {
         const socket = Reflect.construct(target, args, newTarget);
         socket.addEventListener('message', (event) => {
-          if (!rotation.enabled || typeof event.data !== 'string' || event.data.length > 1000) return;
+          if (typeof event.data !== 'string' || event.data.length > 1000) return;
+          const raw = event.data;
+          if (!raw.startsWith('{') || !raw.includes('"_typeId"')) return;
           try {
-            const packet = JSON.parse(event.data);
-            if (packet && packet._typeId === 25 && packet.value === 3) {
-              onRotationCountdown();
+            const packet = JSON.parse(raw);
+            if (!packet || typeof packet !== 'object') return;
+            if (packet._typeId === 15 || packet._typeId === 29) {
+              rotation.currentRoundMazeId = null;
+            } else if (rotation.enabled && packet._typeId === 25 && packet.value === 3) {
+              if (rotation.usedMazeIds.size || rotation.lastRoundMazeId != null) {
+                onRotationCountdown();
+              }
             }
           } catch (_) {}
         });
@@ -964,6 +1250,13 @@
 
     const res = await origFetch(input, init);
 
+    if (reqJson && reqJson.method === 'tanktrouble.customMaze.getMazeVotes') {
+      const playedId = Array.isArray(reqJson.params) ? Number(reqJson.params[0]) : NaN;
+      if (Number.isFinite(playedId)) {
+        onCustomMazePlayed(playedId);
+      }
+    }
+
     if (reqJson && reqJson.method === 'tanktrouble.customMaze.getMazes') {
       state.mazeMenuArmed = true;
       state.armedAt = Date.now();
@@ -971,6 +1264,11 @@
         const data = json?.result?.data;
         if (data && Array.isArray(data.mazes)) {
           applyMazesMeta(data);
+          for (const m of data.mazes) {
+            if (m && (m.lastUsed || m.active || m.played) && m.mazeId != null) {
+              rotation.usedMazeIds.add(Number(m.mazeId));
+            }
+          }
           updateStaticLabels();
           if (state.modalOpen && !state.isBusy) renderBody();
         }
@@ -1076,6 +1374,9 @@
       el.closest('#tt-lang-menu') ||
       el.closest('#tt-dialog-backdrop') ||
       el.closest('#tt-edit-banner') ||
+      el.closest('#tt-editor-tools') ||
+      el.closest('#tt-color-backdrop') ||
+      el.closest('#tt-maze-toast') ||
       el.closest('#chat') ||
       el.closest('.chat') ||
       el.closest('[class*="chat"]')
@@ -1115,6 +1416,10 @@
   function syncVisibility() {
     if (!barEl) return;
     const open = !!findMazeOverlayElement();
+    if (open) {
+      const ov = getMazeCreatorOverlay();
+      if (ov) ensureOverlayEditHooks(ov);
+    }
     if (open !== state.barVisible) {
       state.barVisible = open;
       barEl.style.display = open ? 'flex' : 'none';
@@ -1124,12 +1429,20 @@
         setTimeout(detectSlotLimit, 300);
       }
       if (!open) {
+        state.editorOpen = false;
+        state.activeEditorMazeMeta = null;
         closeLangMenu();
         closeActiveDialog();
+        closeColorDialog();
         clearLibraryEditSession();
         if (state.modalOpen) closeModal();
       }
     }
+    if (state.editorOpen && (!open || (getMazeCreatorOverlay() && !getMazeCreatorOverlay().showing))) {
+      state.editorOpen = false;
+      state.activeEditorMazeMeta = null;
+    }
+    updateEditorToolbar();
   }
 
   function getMazeCreatorOverlay() {
@@ -1221,9 +1534,993 @@
     state.libraryEditSession = null;
   }
 
+  function getSafeCell(arr, x, y, fallback) {
+    return (Array.isArray(arr) && Array.isArray(arr[x]) && arr[x][y] !== undefined) ? arr[x][y] : fallback;
+  }
+
+  function isValidColourId(v) {
+    return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= TT_COLOURS.length;
+  }
+
+  function getSafeColChannel(colours, x, y, ch) {
+    const c = getSafeCell(colours, x, y, null);
+    return (Array.isArray(c) && isValidColourId(c[ch])) ? c[ch] : 0;
+  }
+
+  function getFloorColId(colours, x, y) {
+    return getSafeColChannel(colours, x, y, 0) || 1;
+  }
+
+  function getHWallColId(colours, x, y) {
+    return (
+      getSafeColChannel(colours, x, y, 1) ||
+      getSafeColChannel(colours, x, y, 0) ||
+      getSafeColChannel(colours, x, y - 1, 0) ||
+      1
+    );
+  }
+
+  function getVWallColId(colours, x, y) {
+    return (
+      getSafeColChannel(colours, x, y, 2) ||
+      getSafeColChannel(colours, x, y, 0) ||
+      getSafeColChannel(colours, x - 1, y, 0) ||
+      1
+    );
+  }
+
+  function makeEmptyGrid3(cols, rows, fill = 0) {
+    return Array.from({ length: cols }, () => Array.from({ length: rows }, () => [fill, fill, fill]));
+  }
+
+  function makeEmptyGrid1(cols, rows, fill = 0) {
+    return Array.from({ length: cols }, () => Array.from({ length: rows }, () => fill));
+  }
+
+  // TankTrouble colours grid is (cols + 1) x (rows + 1) so right (x=cols) & bottom (y=rows) outer walls have valid 1..20 IDs
+  function normalizeMazeData(data) {
+    const tiles = data?.tiles;
+    if (!Array.isArray(tiles) || !tiles.length || !Array.isArray(tiles[0])) {
+      throw new Error(t('errInvalidGrid'));
+    }
+    const cols = tiles.length;
+    const rows = tiles[0].length;
+    const colours = data.colours || [];
+    const fimgs = data.floorImages || [];
+    const nTiles = makeEmptyGrid3(cols, rows, 0);
+    const nCols = makeEmptyGrid3(cols + 1, rows + 1, 1);
+    const nFimgs = makeEmptyGrid1(cols, rows, 0);
+
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        const p = isTilePresent(tiles, x, y) ? 1 : 0;
+        const tW = (p && isTilePresent(tiles, x, y - 1) && tiles[x]?.[y]?.[1] === 1) ? 1 : 0;
+        const lW = (p && isTilePresent(tiles, x - 1, y) && tiles[x]?.[y]?.[2] === 1) ? 1 : 0;
+        nTiles[x][y] = [p, tW, lW];
+        nFimgs[x][y] = p ? (getSafeCell(fimgs, x, y, 0) ? 1 : 0) : 0;
+        nCols[x][y][0] = p ? getFloorColId(colours, x, y) : 1;
+      }
+    }
+
+    for (let x = 0; x <= cols; x++) {
+      for (let y = 0; y <= rows; y++) {
+        if (x < cols && hasTopWall(nTiles, x, y)) {
+          nCols[x][y][1] = getHWallColId(colours, x, y);
+        }
+        if (y < rows && hasLeftWall(nTiles, x, y)) {
+          nCols[x][y][2] = getVWallColId(colours, x, y);
+        }
+      }
+    }
+
+    const cleanSpawns = (spawns) => (Array.isArray(spawns) ? spawns : [])
+      .filter((s) => typeof s?.x === 'number' && typeof s?.y === 'number' && isTilePresent(nTiles, s.x, s.y))
+      .map((s) => ({ x: s.x, y: s.y }));
+
+    return {
+      tiles: nTiles,
+      colours: nCols,
+      floorImages: nFimgs,
+      tankSpawns: cleanSpawns(data.tankSpawns),
+      crateSpawns: cleanSpawns(data.crateSpawns),
+    };
+  }
+
+  function trimMazeData(data) {
+    const norm = normalizeMazeData(data);
+    const tiles = norm.tiles;
+    const cols = tiles.length;
+    const rows = tiles[0].length;
+    let minX = cols, maxX = -1, minY = rows, maxY = -1;
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        if (tiles[x][y][0] === 1) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX) return norm;
+    if (minX === 0 && minY === 0 && maxX === cols - 1 && maxY === rows - 1) return norm;
+
+    const nw = maxX - minX + 1;
+    const nh = maxY - minY + 1;
+    const nTiles = makeEmptyGrid3(nw, nh, 0);
+    const nFimgs = makeEmptyGrid1(nw, nh, 0);
+    const nCols = makeEmptyGrid3(nw + 1, nh + 1, 1);
+
+    for (let x = 0; x < nw; x++) {
+      for (let y = 0; y < nh; y++) {
+        nTiles[x][y] = [...tiles[minX + x][minY + y]];
+        nFimgs[x][y] = norm.floorImages[minX + x][minY + y];
+        nCols[x][y][0] = norm.colours[minX + x][minY + y][0];
+      }
+    }
+    for (let x = 0; x <= nw; x++) {
+      for (let y = 0; y <= nh; y++) {
+        nCols[x][y][1] = norm.colours[minX + x][minY + y][1];
+        nCols[x][y][2] = norm.colours[minX + x][minY + y][2];
+      }
+    }
+
+    const shift = (sp) => sp
+      .map((s) => ({ x: s.x - minX, y: s.y - minY }))
+      .filter((s) => s.x >= 0 && s.x < nw && s.y >= 0 && s.y < nh && isTilePresent(nTiles, s.x, s.y));
+
+    return {
+      tiles: nTiles,
+      colours: nCols,
+      floorImages: nFimgs,
+      tankSpawns: shift(norm.tankSpawns),
+      crateSpawns: shift(norm.crateSpawns),
+    };
+  }
+
+  // Smart Mirror L->R: doubles & mirrors drawn box when 2*w <= 16 (opening center seam), else mirrors in-place
+  function mirrorMazeHorizontal(data) {
+    const src = trimMazeData(data);
+    const w = src.tiles.length;
+    const h = src.tiles[0].length;
+    const shouldDouble = w * 2 <= MAX_MAZE_WIDTH;
+
+    if (shouldDouble) {
+      const W = w * 2;
+      const H = h;
+      const nTiles = makeEmptyGrid3(W, H, 0);
+      const nCols = makeEmptyGrid3(W + 1, H + 1, 1);
+      const nFimgs = makeEmptyGrid1(W, H, 0);
+
+      for (let x = 0; x < w; x++) {
+        const tx = W - 1 - x;
+        for (let y = 0; y < H; y++) {
+          const p = src.tiles[x][y][0];
+          nTiles[x][y][0] = p;
+          nTiles[tx][y][0] = p;
+          nFimgs[x][y] = src.floorImages[x][y];
+          nFimgs[tx][y] = src.floorImages[x][y];
+          const fc = src.colours[x][y][0];
+          nCols[x][y][0] = fc;
+          nCols[tx][y][0] = fc;
+        }
+      }
+
+      for (let x = 0; x < w; x++) {
+        const tx = W - 1 - x;
+        for (let y = 0; y <= H; y++) {
+          const wt = hasTopWall(src.tiles, x, y);
+          const hc = src.colours[x][y][1];
+          if (y < H && nTiles[x][y][0] && isTilePresent(nTiles, x, y - 1)) {
+            nTiles[x][y][1] = wt ? 1 : 0;
+            nTiles[tx][y][1] = wt ? 1 : 0;
+          }
+          if (wt) {
+            nCols[x][y][1] = hc;
+            nCols[tx][y][1] = hc;
+          }
+        }
+      }
+
+      for (let x = 0; x < w; x++) {
+        const mx = W - x;
+        for (let y = 0; y < H; y++) {
+          const wl = hasLeftWall(src.tiles, x, y);
+          const vc = src.colours[x][y][2];
+          if (nTiles[x][y][0] && isTilePresent(nTiles, x - 1, y)) {
+            nTiles[x][y][2] = wl ? 1 : 0;
+          }
+          if (mx < W && nTiles[mx][y][0] && isTilePresent(nTiles, mx - 1, y)) {
+            nTiles[mx][y][2] = wl ? 1 : 0;
+          }
+          if (wl) {
+            nCols[x][y][2] = vc;
+            nCols[mx][y][2] = vc;
+          }
+        }
+      }
+
+      const dupSpawns = (spawns) => {
+        const out = [];
+        const seen = new Set();
+        for (const s of spawns) {
+          for (const nx of [s.x, W - 1 - s.x]) {
+            const k = `${nx},${s.y}`;
+            if (isTilePresent(nTiles, nx, s.y) && !seen.has(k)) {
+              seen.add(k);
+              out.push({ x: nx, y: s.y });
+            }
+          }
+        }
+        return out;
+      };
+
+      const res = {
+        tiles: nTiles,
+        colours: nCols,
+        floorImages: nFimgs,
+        tankSpawns: dupSpawns(src.tankSpawns),
+        crateSpawns: dupSpawns(src.crateSpawns),
+      };
+      res.__doubled = true;
+      return res;
+    }
+
+    // In-place Left->Right mirror when doubling would exceed 16 cols
+    const cols = w;
+    const rows = h;
+    const nTiles = makeEmptyGrid3(cols, rows, 0);
+    const nCols = makeEmptyGrid3(cols + 1, rows + 1, 1);
+    const nFimgs = makeEmptyGrid1(cols, rows, 0);
+    const midFloor = Math.floor(cols / 2);
+    const midCeil = Math.ceil(cols / 2);
+
+    for (let x = 0; x < midCeil; x++) {
+      for (let y = 0; y < rows; y++) {
+        const p = src.tiles[x][y][0];
+        nTiles[x][y][0] = p;
+        nFimgs[x][y] = src.floorImages[x][y];
+        nCols[x][y][0] = src.colours[x][y][0];
+      }
+    }
+    for (let x = 0; x < midFloor; x++) {
+      const tx = cols - 1 - x;
+      for (let y = 0; y < rows; y++) {
+        nTiles[tx][y][0] = nTiles[x][y][0];
+        nFimgs[tx][y] = nFimgs[x][y];
+        nCols[tx][y][0] = nCols[x][y][0];
+      }
+    }
+
+    for (let x = 0; x < midCeil; x++) {
+      for (let y = 0; y <= rows; y++) {
+        const wt = hasTopWall(src.tiles, x, y);
+        const hc = src.colours[x][y][1];
+        if (y < rows && nTiles[x][y][0] && isTilePresent(nTiles, x, y - 1)) nTiles[x][y][1] = wt ? 1 : 0;
+        if (wt && (isTilePresent(nTiles, x, y) || isTilePresent(nTiles, x, y - 1))) nCols[x][y][1] = hc;
+      }
+      for (let y = 0; y < rows; y++) {
+        const wl = hasLeftWall(src.tiles, x, y);
+        const vc = src.colours[x][y][2];
+        if (nTiles[x][y][0] && isTilePresent(nTiles, x - 1, y)) nTiles[x][y][2] = wl ? 1 : 0;
+        if (wl && (isTilePresent(nTiles, x, y) || isTilePresent(nTiles, x - 1, y))) nCols[x][y][2] = vc;
+      }
+    }
+    for (let x = 0; x < midFloor; x++) {
+      const tx = cols - 1 - x;
+      for (let y = 0; y <= rows; y++) {
+        const wt = hasTopWall(src.tiles, x, y);
+        const hc = src.colours[x][y][1];
+        if (y < rows && nTiles[tx][y][0] && isTilePresent(nTiles, tx, y - 1)) nTiles[tx][y][1] = wt ? 1 : 0;
+        if (wt && (isTilePresent(nTiles, tx, y) || isTilePresent(nTiles, tx, y - 1))) nCols[tx][y][1] = hc;
+      }
+      const mx = cols - x;
+      for (let y = 0; y < rows; y++) {
+        const wl = hasLeftWall(src.tiles, x, y);
+        const vc = src.colours[x][y][2];
+        if (mx < cols && nTiles[mx][y][0] && isTilePresent(nTiles, mx - 1, y)) nTiles[mx][y][2] = wl ? 1 : 0;
+        if (wl && (isTilePresent(nTiles, mx, y) || isTilePresent(nTiles, mx - 1, y))) nCols[mx][y][2] = vc;
+      }
+    }
+    // Center vertical edge on even width
+    if (cols % 2 === 0) {
+      for (let y = 0; y < rows; y++) {
+        const wl = hasLeftWall(src.tiles, midFloor, y);
+        const vc = src.colours[midFloor][y][2];
+        if (nTiles[midFloor][y][0] && isTilePresent(nTiles, midFloor - 1, y)) nTiles[midFloor][y][2] = wl ? 1 : 0;
+        if (wl && (isTilePresent(nTiles, midFloor, y) || isTilePresent(nTiles, midFloor - 1, y))) nCols[midFloor][y][2] = vc;
+      }
+    }
+
+    const mirrorSpawns = (spawns) => {
+      const out = [];
+      const seen = new Set();
+      for (const sp of spawns) {
+        if (sp.x < midCeil && isTilePresent(nTiles, sp.x, sp.y)) {
+          const k = `${sp.x},${sp.y}`;
+          if (!seen.has(k)) { seen.add(k); out.push({ x: sp.x, y: sp.y }); }
+        }
+        if (sp.x < midFloor) {
+          const mx = cols - 1 - sp.x;
+          const mk = `${mx},${sp.y}`;
+          if (isTilePresent(nTiles, mx, sp.y) && !seen.has(mk)) { seen.add(mk); out.push({ x: mx, y: sp.y }); }
+        }
+      }
+      return out;
+    };
+
+    return {
+      tiles: nTiles,
+      colours: nCols,
+      floorImages: nFimgs,
+      tankSpawns: mirrorSpawns(src.tankSpawns),
+      crateSpawns: mirrorSpawns(src.crateSpawns),
+    };
+  }
+
+  // Smart Mirror T->B: doubles & mirrors drawn box when 2*h <= 10 (opening center seam), else mirrors in-place
+  function mirrorMazeVertical(data) {
+    const src = trimMazeData(data);
+    const w = src.tiles.length;
+    const h = src.tiles[0].length;
+    const shouldDouble = h * 2 <= MAX_MAZE_HEIGHT;
+
+    if (shouldDouble) {
+      const W = w;
+      const H = h * 2;
+      const nTiles = makeEmptyGrid3(W, H, 0);
+      const nCols = makeEmptyGrid3(W + 1, H + 1, 1);
+      const nFimgs = makeEmptyGrid1(W, H, 0);
+
+      for (let x = 0; x < W; x++) {
+        for (let y = 0; y < h; y++) {
+          const ty = H - 1 - y;
+          const p = src.tiles[x][y][0];
+          nTiles[x][y][0] = p;
+          nTiles[x][ty][0] = p;
+          nFimgs[x][y] = src.floorImages[x][y];
+          nFimgs[x][ty] = src.floorImages[x][y];
+          const fc = src.colours[x][y][0];
+          nCols[x][y][0] = fc;
+          nCols[x][ty][0] = fc;
+        }
+      }
+
+      for (let x = 0; x <= W; x++) {
+        for (let y = 0; y < h; y++) {
+          const ty = H - 1 - y;
+          const wl = hasLeftWall(src.tiles, x, y);
+          const vc = src.colours[x][y][2];
+          if (x < W && nTiles[x][y][0] && isTilePresent(nTiles, x - 1, y)) {
+            nTiles[x][y][2] = wl ? 1 : 0;
+            nTiles[x][ty][2] = wl ? 1 : 0;
+          }
+          if (wl) {
+            nCols[x][y][2] = vc;
+            nCols[x][ty][2] = vc;
+          }
+        }
+      }
+
+      for (let x = 0; x < W; x++) {
+        for (let y = 0; y < h; y++) {
+          const my = H - y;
+          const wt = hasTopWall(src.tiles, x, y);
+          const hc = src.colours[x][y][1];
+          if (nTiles[x][y][0] && isTilePresent(nTiles, x, y - 1)) {
+            nTiles[x][y][1] = wt ? 1 : 0;
+          }
+          if (my < H && nTiles[x][my][0] && isTilePresent(nTiles, x, my - 1)) {
+            nTiles[x][my][1] = wt ? 1 : 0;
+          }
+          if (wt) {
+            nCols[x][y][1] = hc;
+            nCols[x][my][1] = hc;
+          }
+        }
+      }
+
+      const dupSpawns = (spawns) => {
+        const out = [];
+        const seen = new Set();
+        for (const s of spawns) {
+          for (const ny of [s.y, H - 1 - s.y]) {
+            const k = `${s.x},${ny}`;
+            if (isTilePresent(nTiles, s.x, ny) && !seen.has(k)) {
+              seen.add(k);
+              out.push({ x: s.x, y: ny });
+            }
+          }
+        }
+        return out;
+      };
+
+      const res = {
+        tiles: nTiles,
+        colours: nCols,
+        floorImages: nFimgs,
+        tankSpawns: dupSpawns(src.tankSpawns),
+        crateSpawns: dupSpawns(src.crateSpawns),
+      };
+      res.__doubled = true;
+      return res;
+    }
+
+    // In-place Top->Bottom mirror when doubling would exceed 10 rows
+    const cols = w;
+    const rows = h;
+    const nTiles = makeEmptyGrid3(cols, rows, 0);
+    const nCols = makeEmptyGrid3(cols + 1, rows + 1, 1);
+    const nFimgs = makeEmptyGrid1(cols, rows, 0);
+    const midFloor = Math.floor(rows / 2);
+    const midCeil = Math.ceil(rows / 2);
+
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < midCeil; y++) {
+        const p = src.tiles[x][y][0];
+        nTiles[x][y][0] = p;
+        nFimgs[x][y] = src.floorImages[x][y];
+        nCols[x][y][0] = src.colours[x][y][0];
+      }
+      for (let y = 0; y < midFloor; y++) {
+        const ty = rows - 1 - y;
+        nTiles[x][ty][0] = nTiles[x][y][0];
+        nFimgs[x][ty] = nFimgs[x][y];
+        nCols[x][ty][0] = nCols[x][y][0];
+      }
+    }
+
+    for (let x = 0; x <= cols; x++) {
+      for (let y = 0; y < midCeil; y++) {
+        const wl = hasLeftWall(src.tiles, x, y);
+        const vc = src.colours[x][y][2];
+        if (x < cols && nTiles[x][y][0] && isTilePresent(nTiles, x - 1, y)) nTiles[x][y][2] = wl ? 1 : 0;
+        if (wl && (isTilePresent(nTiles, x, y) || isTilePresent(nTiles, x - 1, y))) nCols[x][y][2] = vc;
+      }
+      for (let y = 0; y < midFloor; y++) {
+        const ty = rows - 1 - y;
+        const wl = hasLeftWall(src.tiles, x, y);
+        const vc = src.colours[x][y][2];
+        if (x < cols && nTiles[x][ty][0] && isTilePresent(nTiles, x - 1, ty)) nTiles[x][ty][2] = wl ? 1 : 0;
+        if (wl && (isTilePresent(nTiles, x, ty) || isTilePresent(nTiles, x - 1, ty))) nCols[x][ty][2] = vc;
+      }
+    }
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < midCeil; y++) {
+        const wt = hasTopWall(src.tiles, x, y);
+        const hc = src.colours[x][y][1];
+        if (nTiles[x][y][0] && isTilePresent(nTiles, x, y - 1)) nTiles[x][y][1] = wt ? 1 : 0;
+        if (wt && (isTilePresent(nTiles, x, y) || isTilePresent(nTiles, x, y - 1))) nCols[x][y][1] = hc;
+      }
+      for (let y = 0; y < midFloor; y++) {
+        const my = rows - y;
+        const wt = hasTopWall(src.tiles, x, y);
+        const hc = src.colours[x][y][1];
+        if (my < rows && nTiles[x][my][0] && isTilePresent(nTiles, x, my - 1)) nTiles[x][my][1] = wt ? 1 : 0;
+        if (wt && (isTilePresent(nTiles, x, my) || isTilePresent(nTiles, x, my - 1))) nCols[x][my][1] = hc;
+      }
+      if (rows % 2 === 0) {
+        const wt = hasTopWall(src.tiles, x, midFloor);
+        const hc = src.colours[x][midFloor][1];
+        if (nTiles[x][midFloor][0] && isTilePresent(nTiles, x, midFloor - 1)) nTiles[x][midFloor][1] = wt ? 1 : 0;
+        if (wt && (isTilePresent(nTiles, x, midFloor) || isTilePresent(nTiles, x, midFloor - 1))) nCols[x][midFloor][1] = hc;
+      }
+    }
+
+    const mirrorSpawns = (spawns) => {
+      const out = [];
+      const seen = new Set();
+      for (const sp of spawns) {
+        if (sp.y < midCeil && isTilePresent(nTiles, sp.x, sp.y)) {
+          const k = `${sp.x},${sp.y}`;
+          if (!seen.has(k)) { seen.add(k); out.push({ x: sp.x, y: sp.y }); }
+        }
+        if (sp.y < midFloor) {
+          const my = rows - 1 - sp.y;
+          const mk = `${sp.x},${my}`;
+          if (isTilePresent(nTiles, sp.x, my) && !seen.has(mk)) { seen.add(mk); out.push({ x: sp.x, y: my }); }
+        }
+      }
+      return out;
+    };
+
+    return {
+      tiles: nTiles,
+      colours: nCols,
+      floorImages: nFimgs,
+      tankSpawns: mirrorSpawns(src.tankSpawns),
+      crateSpawns: mirrorSpawns(src.crateSpawns),
+    };
+  }
+
+  function rotateMaze90CW(data) {
+    const src = trimMazeData(data);
+    const cols = src.tiles.length;
+    const rows = src.tiles[0].length;
+    const nColsCount = rows;
+    const nRowsCount = cols;
+
+    if (nColsCount > MAX_MAZE_WIDTH || nRowsCount > MAX_MAZE_HEIGHT) {
+      throw new Error(t('errRotateTooBig', nColsCount, nRowsCount));
+    }
+
+    const nTiles = makeEmptyGrid3(nColsCount, nRowsCount, 0);
+    const nCols = makeEmptyGrid3(nColsCount + 1, nRowsCount + 1, 1);
+    const nFimgs = makeEmptyGrid1(nColsCount, nRowsCount, 0);
+
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        const nx = rows - 1 - y;
+        const ny = x;
+        const p = src.tiles[x][y][0];
+        nTiles[nx][ny][0] = p;
+        nFimgs[nx][ny] = src.floorImages[x][y];
+        nCols[nx][ny][0] = src.colours[x][y][0];
+      }
+    }
+
+    // Vertical wall at (x, y) in src (x: 0..cols, y: 0..rows-1) -> Horizontal wall at (nx = rows-1-y, ny = x) in dst
+    for (let x = 0; x <= cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        const nx = rows - 1 - y;
+        const ny = x;
+        const w = hasLeftWall(src.tiles, x, y);
+        const vc = src.colours[x][y][2];
+        if (ny < nRowsCount && nTiles[nx][ny][0] && isTilePresent(nTiles, nx, ny - 1)) {
+          nTiles[nx][ny][1] = w ? 1 : 0;
+        }
+        if (w) nCols[nx][ny][1] = vc;
+      }
+    }
+
+    // Horizontal wall at (x, y) in src (x: 0..cols-1, y: 0..rows) -> Vertical wall at (nx = rows-y, ny = x) in dst
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y <= rows; y++) {
+        const nx = rows - y;
+        const ny = x;
+        const w = hasTopWall(src.tiles, x, y);
+        const hc = src.colours[x][y][1];
+        if (nx < nColsCount && nTiles[nx][ny][0] && isTilePresent(nTiles, nx - 1, ny)) {
+          nTiles[nx][ny][2] = w ? 1 : 0;
+        }
+        if (w) nCols[nx][ny][2] = hc;
+      }
+    }
+
+    const rotSpawns = (spawns) => spawns
+      .map((s) => ({ x: rows - 1 - s.y, y: s.x }))
+      .filter((s) => isTilePresent(nTiles, s.x, s.y));
+
+    return {
+      tiles: nTiles,
+      colours: nCols,
+      floorImages: nFimgs,
+      tankSpawns: rotSpawns(src.tankSpawns),
+      crateSpawns: rotSpawns(src.crateSpawns),
+    };
+  }
+
+  function findDominantColour(freqMap, fallback) {
+    let bestId = fallback;
+    let bestCount = -1;
+    for (const [id, cnt] of freqMap.entries()) {
+      if (cnt > bestCount) { bestCount = cnt; bestId = id; }
+    }
+    return bestId;
+  }
+
+  function recolorMaze(data, { floorId = null, wallId = null, swapFloorWall = false, shufflePalette = false } = {}) {
+    const out = normalizeMazeData(data);
+    const cols = out.tiles.length;
+    const rows = out.tiles[0].length;
+
+    if (swapFloorWall) {
+      const srcNorm = normalizeMazeData(data);
+      const floorFreq = new Map();
+      const wallFreq = new Map();
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+          if (srcNorm.tiles[x][y][0]) {
+            const fc = srcNorm.colours[x][y][0] || 1;
+            floorFreq.set(fc, (floorFreq.get(fc) || 0) + 1);
+          }
+        }
+      }
+      for (let x = 0; x <= cols; x++) {
+        for (let y = 0; y <= rows; y++) {
+          if (x < cols && hasTopWall(srcNorm.tiles, x, y)) {
+            const hc = srcNorm.colours[x][y][1];
+            wallFreq.set(hc, (wallFreq.get(hc) || 0) + 1);
+          }
+          if (y < rows && hasLeftWall(srcNorm.tiles, x, y)) {
+            const vc = srcNorm.colours[x][y][2];
+            wallFreq.set(vc, (wallFreq.get(vc) || 0) + 1);
+          }
+        }
+      }
+      const domFloor = findDominantColour(floorFreq, 1);
+      const domWall = findDominantColour(wallFreq, domFloor);
+
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+          if (srcNorm.tiles[x][y][0]) {
+            let nearWall = 0;
+            if (hasTopWall(srcNorm.tiles, x, y)) nearWall = srcNorm.colours[x][y][1];
+            else if (hasLeftWall(srcNorm.tiles, x, y)) nearWall = srcNorm.colours[x][y][2];
+            else if (hasTopWall(srcNorm.tiles, x, y + 1)) nearWall = srcNorm.colours[x][y + 1][1];
+            else if (hasLeftWall(srcNorm.tiles, x + 1, y)) nearWall = srcNorm.colours[x + 1][y][2];
+            out.colours[x][y][0] = nearWall || domWall;
+          }
+        }
+      }
+      for (let x = 0; x <= cols; x++) {
+        for (let y = 0; y <= rows; y++) {
+          if (x < cols && hasTopWall(srcNorm.tiles, x, y)) {
+            const adjFloor = isTilePresent(srcNorm.tiles, x, y)
+              ? srcNorm.colours[x][y][0]
+              : (isTilePresent(srcNorm.tiles, x, y - 1) ? srcNorm.colours[x][y - 1][0] : domFloor);
+            out.colours[x][y][1] = adjFloor || domFloor;
+          }
+          if (y < rows && hasLeftWall(srcNorm.tiles, x, y)) {
+            const adjFloor = isTilePresent(srcNorm.tiles, x, y)
+              ? srcNorm.colours[x][y][0]
+              : (isTilePresent(srcNorm.tiles, x - 1, y) ? srcNorm.colours[x - 1][y][0] : domFloor);
+            out.colours[x][y][2] = adjFloor || domFloor;
+          }
+        }
+      }
+    }
+
+    if (shufflePalette) {
+      const usedSet = new Set();
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+          if (out.tiles[x][y][0]) usedSet.add(out.colours[x][y][0]);
+        }
+      }
+      for (let x = 0; x <= cols; x++) {
+        for (let y = 0; y <= rows; y++) {
+          if (x < cols && hasTopWall(out.tiles, x, y)) usedSet.add(out.colours[x][y][1]);
+          if (y < rows && hasLeftWall(out.tiles, x, y)) usedSet.add(out.colours[x][y][2]);
+        }
+      }
+      const allIds = Array.from({ length: TT_COLOURS.length }, (_, i) => i + 1);
+      const pool = pickRandomItems(allIds, allIds.length);
+      const map = new Map();
+      let idx = 0;
+      for (const cid of usedSet) {
+        let pick = pool[idx % pool.length];
+        if (pick === cid && pool.length > 1) {
+          idx++;
+          pick = pool[idx % pool.length];
+        }
+        map.set(cid, pick);
+        idx++;
+      }
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+          if (out.tiles[x][y][0]) out.colours[x][y][0] = map.get(out.colours[x][y][0]) || 1;
+        }
+      }
+      for (let x = 0; x <= cols; x++) {
+        for (let y = 0; y <= rows; y++) {
+          if (x < cols && hasTopWall(out.tiles, x, y)) out.colours[x][y][1] = map.get(out.colours[x][y][1]) || 1;
+          if (y < rows && hasLeftWall(out.tiles, x, y)) out.colours[x][y][2] = map.get(out.colours[x][y][2]) || 1;
+        }
+      }
+    }
+
+    if (isValidColourId(floorId)) {
+      for (let x = 0; x < cols; x++) {
+        for (let y = 0; y < rows; y++) {
+          if (out.tiles[x][y][0]) out.colours[x][y][0] = floorId;
+        }
+      }
+    }
+
+    if (isValidColourId(wallId)) {
+      for (let x = 0; x <= cols; x++) {
+        for (let y = 0; y <= rows; y++) {
+          if (x < cols && hasTopWall(out.tiles, x, y)) out.colours[x][y][1] = wallId;
+          if (y < rows && hasLeftWall(out.tiles, x, y)) out.colours[x][y][2] = wallId;
+        }
+      }
+    }
+
+    return out;
+  }
+
+  function generateRandomMazeData() {
+    const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    const cols = randInt(6, 12);
+    const rows = randInt(5, 8);
+
+    const present = Array.from({ length: cols }, () => Array(rows).fill(1));
+    const shapeRoll = Math.random();
+    if (shapeRoll < 0.25 && cols >= 7 && rows >= 6) {
+      present[0][0] = 0;
+      present[cols - 1][0] = 0;
+      present[0][rows - 1] = 0;
+      present[cols - 1][rows - 1] = 0;
+    } else if (shapeRoll < 0.40 && cols >= 8 && rows >= 6) {
+      const mx = Math.floor(cols / 2);
+      const my = Math.floor(rows / 2);
+      present[mx][my] = 0;
+      if (cols % 2 === 0) present[mx - 1][my] = 0;
+    }
+
+    const cells = [];
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        if (present[x][y] === 1) cells.push([x, y]);
+      }
+    }
+
+    const topW = Array.from({ length: cols }, (_, x) =>
+      Array.from({ length: rows }, (_, y) => (present[x][y] && y > 0 && present[x][y - 1] ? 1 : 0))
+    );
+    const leftW = Array.from({ length: cols }, (_, x) =>
+      Array.from({ length: rows }, (_, y) => (present[x][y] && x > 0 && present[x - 1][y] ? 1 : 0))
+    );
+
+    const removeWall = (x1, y1, x2, y2) => {
+      if (x2 === x1 && y2 === y1 - 1) topW[x1][y1] = 0;
+      else if (x2 === x1 && y2 === y1 + 1) topW[x2][y2] = 0;
+      else if (x2 === x1 - 1 && y2 === y1) leftW[x1][y1] = 0;
+      else if (x2 === x1 + 1 && y2 === y1) leftW[x2][y2] = 0;
+    };
+
+    const start = cells[Math.floor(Math.random() * cells.length)];
+    const visited = new Set([`${start[0]},${start[1]}`]);
+    const stack = [start];
+    const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+    while (stack.length) {
+      const [cx, cy] = stack[stack.length - 1];
+      const nbrs = [];
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && present[nx][ny] && !visited.has(`${nx},${ny}`)) {
+          nbrs.push([nx, ny]);
+        }
+      }
+      if (nbrs.length) {
+        const [nx, ny] = nbrs[Math.floor(Math.random() * nbrs.length)];
+        removeWall(cx, cy, nx, ny);
+        visited.add(`${nx},${ny}`);
+        stack.push([nx, ny]);
+      } else {
+        stack.pop();
+      }
+    }
+
+    const internalWalls = [];
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        if (topW[x][y] === 1) internalWalls.push(['t', x, y]);
+        if (leftW[x][y] === 1) internalWalls.push(['l', x, y]);
+      }
+    }
+    const shuffledWalls = pickRandomItems(internalWalls, internalWalls.length);
+    const openCount = Math.floor(shuffledWalls.length * (0.24 + Math.random() * 0.14));
+    for (let i = 0; i < openCount; i++) {
+      const [kind, wx, wy] = shuffledWalls[i];
+      if (kind === 't') topW[wx][wy] = 0;
+      else leftW[wx][wy] = 0;
+    }
+
+    const classicMode = Math.random() < 0.45;
+    const floorId = classicMode ? randInt(1, 3) : randInt(1, TT_COLOURS.length);
+    let wallId = classicMode ? floorId : randInt(1, TT_COLOURS.length);
+    if (!classicMode && Math.random() < 0.35) wallId = floorId;
+    const floorImgChoice = Math.random() < 0.7 ? 0 : 1;
+
+    const tiles = makeEmptyGrid3(cols, rows, 0);
+    const colours = makeEmptyGrid3(cols + 1, rows + 1, wallId);
+    const floorImages = makeEmptyGrid1(cols, rows, 0);
+
+    for (let x = 0; x < cols; x++) {
+      for (let y = 0; y < rows; y++) {
+        const p = present[x][y];
+        tiles[x][y] = [p, p ? topW[x][y] : 0, p ? leftW[x][y] : 0];
+        floorImages[x][y] = p ? floorImgChoice : 0;
+        colours[x][y][0] = p ? floorId : 1;
+      }
+    }
+    for (let x = 0; x <= cols; x++) {
+      for (let y = 0; y <= rows; y++) {
+        if (x < cols && hasTopWall(tiles, x, y)) colours[x][y][1] = wallId;
+        if (y < rows && hasLeftWall(tiles, x, y)) colours[x][y][2] = wallId;
+      }
+    }
+
+    const pickSpacedCells = (count, blockedSet) => {
+      const pool = cells.filter(([x, y]) => !blockedSet.has(`${x},${y}`));
+      if (!pool.length || count <= 0) return [];
+      const chosen = [pool[Math.floor(Math.random() * pool.length)]];
+      const chosenSet = new Set([`${chosen[0][0]},${chosen[0][1]}`]);
+      while (chosen.length < count && chosen.length < pool.length) {
+        let bestCell = null;
+        let bestDist = -1;
+        for (const [cx, cy] of pool) {
+          const key = `${cx},${cy}`;
+          if (chosenSet.has(key)) continue;
+          let minD = Infinity;
+          for (const [ox, oy] of chosen) {
+            const d = Math.abs(cx - ox) + Math.abs(cy - oy);
+            if (d < minD) minD = d;
+          }
+          const jitter = Math.random() * 0.6;
+          if (minD + jitter > bestDist) {
+            bestDist = minD + jitter;
+            bestCell = [cx, cy];
+          }
+        }
+        if (!bestCell) break;
+        chosen.push(bestCell);
+        chosenSet.add(`${bestCell[0]},${bestCell[1]}`);
+      }
+      return chosen;
+    };
+
+    const maxTanks = Math.max(2, Math.min(8, Math.floor(cells.length / 4)));
+    const tankChoices = [2, 4, 6, 8].filter((n) => n <= maxTanks);
+    const tankCount = tankChoices[Math.floor(Math.random() * tankChoices.length)] || 2;
+    const tankCells = pickSpacedCells(tankCount, new Set());
+    const tankSet = new Set(tankCells.map(([x, y]) => `${x},${y}`));
+
+    const maxCrates = Math.max(2, Math.min(5, Math.floor(cells.length / 7)));
+    const crateCount = randInt(2, maxCrates);
+    const crateCells = pickSpacedCells(crateCount, tankSet);
+
+    return {
+      name: `Random ${cols}×${rows}`,
+      data: {
+        tiles,
+        colours,
+        floorImages,
+        tankSpawns: tankCells.map(([x, y]) => ({ x, y })),
+        crateSpawns: crateCells.map(([x, y]) => ({ x, y })),
+      },
+    };
+  }
+
+  function randomizeMazeInEditor() {
+    const overlay = getMazeCreatorOverlay();
+    if (!overlay || !overlay.showing || typeof overlay._showEditor !== 'function') {
+      toast(t('errEditorUnavailable'), true);
+      return;
+    }
+    try {
+      const gen = generateRandomMazeData();
+      const rawCurName = ((overlay.nameInput && typeof overlay.nameInput.val === 'function' ? overlay.nameInput.val() : '') || '').trim();
+      const nextName = (!rawCurName || /^Random\s+\d+[×x]\d+$/i.test(rawCurName))
+        ? gen.name
+        : rawCurName.slice(0, MAX_NAME_LENGTH);
+      const baseMeta = state.activeEditorMazeMeta ? { ...state.activeEditorMazeMeta } : {};
+      overlay._showEditor({
+        ...baseMeta,
+        mazeId: state.libraryEditSession ? null : (baseMeta.mazeId ?? null),
+        name: nextName,
+        data: gen.data,
+      });
+      const dims = `${gen.data.tiles.length}×${gen.data.tiles[0].length}`;
+      toast(t('toastRandomMaze', dims, gen.data.tankSpawns.length));
+    } catch (e) {
+      toast(t('toastFailed', e.message), true);
+    }
+  }
+
+  function createRandomLibraryMazeInEditor() {
+    const overlay = getMazeCreatorOverlay();
+    if (!overlay || !overlay.showing || typeof overlay._showEditor !== 'function') {
+      toast(t('errEditorUnavailable'), true);
+      return;
+    }
+    ensureOverlayEditHooks(overlay);
+    const gen = generateRandomMazeData();
+    state.libraryEditSession = { mode: 'create', id: null, name: gen.name };
+    closeModal();
+    showEditBannerOnce();
+    try {
+      overlay._showEditor({
+        mazeId: null,
+        name: gen.name,
+        data: gen.data,
+      });
+      const dims = `${gen.data.tiles.length}×${gen.data.tiles[0].length}`;
+      toast(t('toastRandomMaze', dims, gen.data.tankSpawns.length));
+    } catch (e) {
+      clearLibraryEditSession();
+      toast(t('toastFailed', e.message), true);
+    }
+  }
+
+  function applyTransformInEditor(transformFn, onDoneToast) {
+    const overlay = getMazeCreatorOverlay();
+    if (!overlay || !overlay.showing || typeof overlay._showEditor !== 'function') {
+      toast(t('errEditorUnavailable'), true);
+      return;
+    }
+    try {
+      const curData = overlay.model && typeof overlay.model.toData === 'function' ? overlay.model.toData() : null;
+      if (!hasAnyMazeTile(curData)) {
+        toast(t('errEmptyTransform'), true);
+        return;
+      }
+      const curName = ((overlay.nameInput && typeof overlay.nameInput.val === 'function' ? overlay.nameInput.val() : '') || (state.activeEditorMazeMeta?.name || '')).slice(0, MAX_NAME_LENGTH);
+      const rawNext = transformFn(curData);
+      const wasDoubled = !!rawNext.__doubled;
+      const nextData = {
+        tiles: rawNext.tiles,
+        colours: rawNext.colours,
+        floorImages: rawNext.floorImages,
+        tankSpawns: rawNext.tankSpawns,
+        crateSpawns: rawNext.crateSpawns,
+      };
+      const baseMeta = state.activeEditorMazeMeta ? { ...state.activeEditorMazeMeta } : {};
+      const nextMazeObj = {
+        ...baseMeta,
+        mazeId: state.libraryEditSession ? null : (baseMeta.mazeId ?? null),
+        name: curName,
+        data: nextData,
+      };
+      overlay._showEditor(nextMazeObj);
+      if (typeof onDoneToast === 'function') toast(onDoneToast(nextData, wasDoubled));
+    } catch (e) {
+      toast(t('toastFailed', e.message), true);
+    }
+  }
+
+  function setTextIfChanged(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function updateEditorToolbar() {
+    if (!editorBarEl) return;
+    const showEditor = state.barVisible && state.editorOpen && !state.modalOpen;
+    const nextEdDisplay = showEditor ? 'flex' : 'none';
+    if (editorBarEl.style.display !== nextEdDisplay) {
+      editorBarEl.style.display = nextEdDisplay;
+    }
+    if (barEl) {
+      const nextMainDisplay = (state.barVisible && !showEditor) ? 'flex' : 'none';
+      if (barEl.style.display !== nextMainDisplay) {
+        barEl.style.display = nextMainDisplay;
+      }
+    }
+    setTextIfChanged(edRandomBtn, t('edRandom'));
+    setTextIfChanged(edMirrorLRBtn, t('edMirrorLR'));
+    setTextIfChanged(edMirrorTBBtn, t('edMirrorTB'));
+    setTextIfChanged(edRotateBtn, t('edRotate90'));
+    setTextIfChanged(edColorsBtn, t('edColors'));
+    setTextIfChanged(edLibBtn, t('edLibraryBtn'));
+  }
+
   function ensureOverlayEditHooks(overlay) {
     if (!overlay || overlay.__ttLibEditHooked__) return;
     overlay.__ttLibEditHooked__ = true;
+
+    const origShowEditor = overlay._showEditor;
+    if (typeof origShowEditor === 'function') {
+      overlay._showEditor = function (maze) {
+        state.activeEditorMazeMeta = maze ? { ...maze } : null;
+        state.editorOpen = true;
+        updateEditorToolbar();
+        return origShowEditor.apply(this, arguments);
+      };
+    }
+
+    const origShowList = overlay._showList;
+    if (typeof origShowList === 'function') {
+      overlay._showList = function () {
+        state.editorOpen = false;
+        state.activeEditorMazeMeta = null;
+        updateEditorToolbar();
+        return origShowList.apply(this, arguments);
+      };
+    }
 
     const origSave = overlay._save;
     if (typeof origSave === 'function') {
@@ -1293,6 +2590,9 @@
     const origHide = overlay.hide;
     if (typeof origHide === 'function') {
       overlay.hide = function () {
+        state.editorOpen = false;
+        state.activeEditorMazeMeta = null;
+        updateEditorToolbar();
         clearLibraryEditSession();
         return origHide.apply(this, arguments);
       };
@@ -1374,8 +2674,71 @@
     }
   }
 
+  const AUTO_GROUP_DEFS = [
+    { key: 'auto_fav', nameKey: 'autoGrpFav', match: (m) => !!m.favorite },
+    { key: 'auto_2p',  nameKey: 'autoGrp2p',  match: (m) => { const n = m?.data?.tankSpawns?.length || 0; return n >= 1 && n <= 2; } },
+    { key: 'auto_4p',  nameKey: 'autoGrp4p',  match: (m) => { const n = m?.data?.tankSpawns?.length || 0; return n >= 3 && n <= 4; } },
+    { key: 'auto_6p',  nameKey: 'autoGrp6p',  match: (m) => { const n = m?.data?.tankSpawns?.length || 0; return n >= 5 && n <= 6; } },
+    { key: 'auto_8p',  nameKey: 'autoGrp8p',  match: (m) => { const n = m?.data?.tankSpawns?.length || 0; return n >= 7; } },
+  ];
+
+  // Updates ONLY existing auto-groups (never recreates ones the user deleted)
+  function syncExistingAutoGroups(lib) {
+    const groups = loadGroups();
+    if (!groups.length) return;
+    let changed = false;
+    for (const grp of groups) {
+      if (!grp || !grp.autoKey) continue;
+      const def = AUTO_GROUP_DEFS.find((d) => d.key === grp.autoKey);
+      if (!def) continue;
+      const nextIds = lib.filter(def.match).map((m) => m.id);
+      const prevIds = Array.isArray(grp.mazeIds) ? grp.mazeIds : [];
+      if (nextIds.length !== prevIds.length || nextIds.some((id, idx) => id !== prevIds[idx])) {
+        grp.mazeIds = nextIds;
+        grp.updatedAt = new Date().toISOString();
+        changed = true;
+      }
+    }
+    if (changed) {
+      localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+    }
+  }
+
+  // 1-click button handler: creates any missing auto-groups (2P/4P/6P/8P + Favorites) & syncs all of them
+  function createOrSyncAutoGroups() {
+    const lib = loadLibrary();
+    const groups = loadGroups();
+    let created = 0;
+    let synced = 0;
+
+    for (let i = AUTO_GROUP_DEFS.length - 1; i >= 0; i--) {
+      const def = AUTO_GROUP_DEFS[i];
+      const matchingIds = lib.filter(def.match).map((m) => m.id);
+      const existing = groups.find((g) => g && g.autoKey === def.key);
+      if (existing) {
+        existing.mazeIds = matchingIds;
+        existing.updatedAt = new Date().toISOString();
+        synced++;
+      } else {
+        groups.unshift({
+          id: 'g_' + def.key + '_' + Date.now().toString(36) + '_' + i,
+          autoKey: def.key,
+          name: t(def.nameKey),
+          mazeIds: matchingIds,
+          updatedAt: new Date().toISOString(),
+        });
+        created++;
+        synced++;
+      }
+    }
+
+    saveGroups(groups);
+    return { created, synced };
+  }
+
   function saveLibrary(list) {
     localStorage.setItem(LIBRARY_KEY, JSON.stringify(list));
+    syncExistingAutoGroups(list);
     updateStaticLabels();
   }
 
@@ -1490,6 +2853,107 @@
         floorImages: Array.isArray(data.floorImages) ? data.floorImages : [],
       },
     };
+  }
+
+  function buildDuplicateName(baseName, existingNames) {
+    const raw = (baseName || 'Untitled').trim() || 'Untitled';
+    const used = new Set(existingNames.map((n) => (n || '').trim().toLowerCase()));
+    const makeCandidate = (suf) => raw.slice(0, Math.max(1, MAX_NAME_LENGTH - suf.length)) + suf;
+    let cand = makeCandidate(' Copy');
+    let idx = 2;
+    while (used.has(cand.toLowerCase()) && idx < 200) {
+      cand = makeCandidate(` Copy ${idx}`);
+      idx++;
+    }
+    return cand;
+  }
+
+  function sanitizeMazeEntry(obj, fallbackName = 'Imported Maze') {
+    if (!obj || typeof obj !== 'object') return null;
+    let name = fallbackName;
+    let data = null;
+    if (obj.data && Array.isArray(obj.data.tiles)) {
+      name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : fallbackName;
+      data = obj.data;
+    } else if (Array.isArray(obj.tiles)) {
+      name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : fallbackName;
+      data = obj;
+    } else {
+      return null;
+    }
+    if (!Array.isArray(data.tiles) || !data.tiles.length || !Array.isArray(data.tiles[0])) return null;
+    return {
+      name: name.slice(0, MAX_NAME_LENGTH),
+      data: {
+        tiles: data.tiles,
+        tankSpawns: Array.isArray(data.tankSpawns) ? data.tankSpawns : [],
+        crateSpawns: Array.isArray(data.crateSpawns) ? data.crateSpawns : [],
+        colours: Array.isArray(data.colours) ? data.colours : [],
+        floorImages: Array.isArray(data.floorImages) ? data.floorImages : [],
+      },
+    };
+  }
+
+  function parseBulkMazeInput(rawText, fallbackName = 'Imported Maze') {
+    const text = (rawText || '').trim();
+    if (!text) return { items: [], skipped: 0 };
+
+    if (text.startsWith('{') || text.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          const items = [];
+          let skipped = 0;
+          for (const el of parsed) {
+            const entry = sanitizeMazeEntry(el, fallbackName);
+            if (entry) items.push(entry);
+            else skipped++;
+          }
+          return { items, skipped };
+        }
+        if (parsed && Array.isArray(parsed.mazes)) {
+          const items = [];
+          let skipped = 0;
+          for (const el of parsed.mazes) {
+            const entry = sanitizeMazeEntry(el, fallbackName);
+            if (entry) items.push(entry);
+            else skipped++;
+          }
+          return { items, skipped };
+        }
+        const single = sanitizeMazeEntry(parsed, fallbackName);
+        return single ? { items: [single], skipped: 0 } : { items: [], skipped: 1 };
+      } catch (_) {}
+    }
+
+    const codeMatches = text.match(/TTMAZE1:[A-Za-z0-9+/=_-]+/g);
+    if (codeMatches && codeMatches.length > 0) {
+      const items = [];
+      let skipped = 0;
+      for (const code of codeMatches) {
+        try {
+          const decoded = JSON.parse(fromBase64(code.slice(CODE_PREFIX.length)));
+          const entry = sanitizeMazeEntry(decoded, fallbackName);
+          if (entry) items.push(entry);
+          else skipped++;
+        } catch (_) {
+          skipped++;
+        }
+      }
+      return { items, skipped };
+    }
+
+    const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const items = [];
+    let skipped = 0;
+    for (const ln of lines) {
+      try {
+        items.push(parseMazeInput(ln));
+      } catch (_) {
+        skipped++;
+      }
+    }
+    return { items, skipped };
   }
 
   function detectPlayerId() {
@@ -1694,6 +3158,54 @@
       .filter((entry) => entry.mazes.length > 0);
   }
 
+  function matchesTankFilter(maze, filter) {
+    if (!filter || filter === 'any') return true;
+    const tc = Array.isArray(maze?.data?.tankSpawns) ? maze.data.tankSpawns.length : 0;
+    if (filter === '2-4') return tc >= 2 && tc <= 4;
+    if (filter === '4+') return tc >= 4;
+    if (filter === '6+') return tc >= 6;
+    return true;
+  }
+
+  function getRotationPool() {
+    const selected = rotationSettings.groupIds.filter((id) => id && id !== '__ALL__');
+    const filter = rotationSettings.tankFilter || 'any';
+    let entries;
+    if (!selected.length) {
+      const lib = loadLibrary();
+      const label = t('rotAllLibrary');
+      entries = lib.map((maze) => ({ group: label, maze }));
+    } else {
+      const groups = getEligibleRotationGroups();
+      entries = groups.flatMap((g) => g.mazes.map((maze) => ({ group: g.group.name || t('unnamed'), maze })));
+    }
+    entries = entries.filter((entry) => matchesTankFilter(entry.maze, filter));
+    const unique = new Map(entries.map((entry) => [entry.maze.id, entry]));
+    return { entries, unique };
+  }
+
+  function getRotationPoolError() {
+    return (rotationSettings.tankFilter && rotationSettings.tankFilter !== 'any')
+      ? t('rotNoTankMatch')
+      : t('rotNeed3Mazes');
+  }
+
+  function selectSingleRotationMaze(activeSlots) {
+    const { entries, unique } = getRotationPool();
+    if (!unique.size) {
+      throw new Error(getRotationPoolError());
+    }
+    const activeFingerprints = new Set(
+      activeSlots.map((m) => mazeFingerprint(m.name, m.data))
+    );
+    const candidates = [...unique.values()].filter(
+      (entry) => !activeFingerprints.has(mazeFingerprint(entry.maze.name, entry.maze.data))
+    );
+    const pool = candidates.length ? candidates : [...unique.values()];
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    return { group: picked.group, maze: picked.maze };
+  }
+
   function selectRotationMazes() {
     const groups = getEligibleRotationGroups();
     const entries = groups.flatMap((g) => g.mazes.map((maze) => ({ group: g, maze })));
@@ -1737,17 +3249,30 @@
     if (state.isBusy) return;
     state.isBusy = true;
     try {
-      selectRotationMazes();
+      if (!getRotationPool().unique.size) throw new Error(getRotationPoolError());
       if (!(await refreshGameMazes(true))) throw new Error(t('errNoPlayerId'));
       const pid = detectPlayerId();
-      if (!pid || getEffectiveMaxSlots() < ROTATION_SLOT_COUNT) {
+      if (!pid || getEffectiveMaxSlots() < 1 || !state.gameMazes.length) {
         throw new Error(t('rotNeed3Slots'));
       }
       ensureSlotBackup(pid);
       rotation.playerId = String(pid);
+      if (rotation.pendingTimer) {
+        clearTimeout(rotation.pendingTimer);
+        rotation.pendingTimer = null;
+      }
+      rotation.usedMazeIds.clear();
+      rotation.lastRoundMazeId = null;
       rotation.enabled = true;
       rotation.statusKey = 'rotStatusWaiting';
       rotation.statusArg = null;
+      if (
+        rotation.currentRoundMazeId != null &&
+        state.gameMazes.some((m) => Number(m.mazeId) === Number(rotation.currentRoundMazeId))
+      ) {
+        markOwnedMazeUsed(rotation.currentRoundMazeId);
+        scheduleUsedMazeRotation();
+      }
       toast(t('rotEnabledToast'));
     } catch (e) {
       rotation.enabled = false;
@@ -1762,50 +3287,132 @@
 
   function stopAutoRotate() {
     rotation.enabled = false;
+    if (rotation.pendingTimer) {
+      clearTimeout(rotation.pendingTimer);
+      rotation.pendingTimer = null;
+    }
+    rotation.usedMazeIds.clear();
+    rotation.lastRoundMazeId = null;
     rotation.statusKey = 'rotStatusOff';
     rotation.statusArg = null;
     toast(t('rotDisabledToast'));
     refreshAutoRotateView();
   }
 
-  // Optimized: uses cached slot IDs on automatic rounds (3 AJAX calls instead of 5)
-  async function writeRotationMazes(selection, useCachedSlots) {
+  function markOwnedMazeUsed(mazeId) {
+    if (mazeId == null) return;
+    const id = Number(mazeId);
+    rotation.usedMazeIds.add(id);
+    rotation.lastRoundMazeId = id;
+  }
+
+  function scheduleUsedMazeRotation() {
+    if (!rotation.enabled) return;
+    if (rotation.pendingTimer) clearTimeout(rotation.pendingTimer);
+    rotation.pendingTimer = setTimeout(() => {
+      rotation.pendingTimer = null;
+      if (!rotation.enabled) return;
+      if (rotation.usedMazeIds.size || rotation.lastRoundMazeId != null) {
+        onRotationCountdown();
+      }
+    }, 1200);
+  }
+
+  // Triggered whenever TankTrouble loads a custom maze in a live round (calls getMazeVotes([mazeId]))
+  function onCustomMazePlayed(playedId) {
+    const id = Number(playedId);
+    if (!Number.isFinite(id)) return;
+    rotation.currentRoundMazeId = id;
+    if (!state.gameMazes.length) return;
+    const isOwned = state.gameMazes.some((m) => Number(m.mazeId) === id);
+    if (!isOwned) return;
+    markOwnedMazeUsed(id);
+    if (rotation.enabled) {
+      scheduleUsedMazeRotation();
+    }
+  }
+
+  function pickTargetSlotIndex(maxSlots, automatic) {
+    const usableCount = Math.min(state.gameMazes.length, maxSlots);
+    if (!usableCount) return -1;
+
+    if (automatic) {
+      // Strictly replace ONLY a map of yours that was actually used in the round
+      if (rotation.lastRoundMazeId != null) {
+        const lastIdx = state.gameMazes.findIndex(
+          (m, idx) => idx < usableCount && Number(m.mazeId) === Number(rotation.lastRoundMazeId)
+        );
+        if (lastIdx >= 0) return lastIdx;
+      }
+      const usedIndices = [];
+      for (let i = 0; i < usableCount; i++) {
+        if (rotation.usedMazeIds.has(Number(state.gameMazes[i].mazeId))) {
+          usedIndices.push(i);
+        }
+      }
+      if (usedIndices.length) {
+        return usedIndices[Math.floor(Math.random() * usedIndices.length)];
+      }
+      // None of your maps were used this round -> do NOT swap anything
+      return -1;
+    }
+
+    // Manual "Swap 1 Now" covers ALL slots #1..#max
+    return Math.floor(Math.random() * usableCount);
+  }
+
+  // Replaces 1 used maze (automatic) or 1 random maze (manual) across #1..#max
+  async function replaceOneRotationMaze(automatic) {
     const pid = detectPlayerId();
     if (!pid) throw new Error(t('errNoPlayerId'));
     if (rotation.enabled && rotation.playerId && String(pid) !== rotation.playerId) {
       throw new Error(t('rotPlayerChanged'));
     }
 
-    if (!useCachedSlots || state.gameMazes.length < ROTATION_SLOT_COUNT) {
+    if (!automatic || !state.gameMazes.length) {
       if (!(await refreshGameMazes(true))) throw new Error(t('errNoPlayerId'));
     }
 
-    if (getEffectiveMaxSlots() < ROTATION_SLOT_COUNT) {
+    const maxSlots = getEffectiveMaxSlots();
+    if (!state.gameMazes.length || maxSlots < 1) {
       throw new Error(t('rotNeed3Slots'));
     }
     ensureSlotBackup(pid);
 
-    for (let i = 0; i < ROTATION_SLOT_COUNT; i++) {
-      if (String(detectPlayerId()) !== String(pid)) {
-        throw new Error(t('rotPlayerChanged'));
-      }
-      const m = selection.mazes[i];
-      const cleanName = (m.name || 'Maze').slice(0, MAX_NAME_LENGTH);
-      const targetId = state.gameMazes[i] ? Number(state.gameMazes[i].mazeId) : null;
-      const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, targetId, cleanName, m.data]);
+    const slotIdx = pickTargetSlotIndex(maxSlots, automatic);
+    if (slotIdx < 0) {
+      if (automatic) return false;
+      throw new Error(t('rotNeed3Slots'));
+    }
 
-      const savedId = out?.mazeId ?? targetId;
-      if (state.gameMazes[i]) {
-        state.gameMazes[i] = { ...state.gameMazes[i], mazeId: savedId, name: cleanName, data: m.data };
-      } else if (savedId != null) {
-        state.gameMazes.push({ mazeId: savedId, name: cleanName, data: m.data });
-      }
+    const activeSlots = state.gameMazes.slice(0, maxSlots);
+    const selection = selectSingleRotationMaze(activeSlots);
+    const targetMaze = state.gameMazes[slotIdx];
+    const targetId = Number(targetMaze.mazeId);
+    const cleanName = (selection.maze.name || 'Maze').slice(0, MAX_NAME_LENGTH);
 
-      if (i < ROTATION_SLOT_COUNT - 1) await sleep(180);
+    rotation.statusKey = 'rotStatusUpdating';
+    rotation.statusArg = selection.group;
+    refreshAutoRotateView();
+
+    const out = await rpcCall('tanktrouble.customMaze.saveMaze', [pid, targetId, cleanName, selection.maze.data]);
+    const savedId = out?.mazeId ?? targetId;
+    state.gameMazes[slotIdx] = {
+      ...targetMaze,
+      mazeId: savedId,
+      name: cleanName,
+      data: selection.maze.data,
+    };
+
+    // Consume the used marker so the same slot isn't repeatedly replaced without being used again
+    rotation.usedMazeIds.delete(targetId);
+    rotation.usedMazeIds.delete(Number(savedId));
+    if (Number(rotation.lastRoundMazeId) === targetId) {
+      rotation.lastRoundMazeId = null;
     }
 
     refreshMazeCreatorInPlace();
-    rotation.lastLoaded = selection.mazes.map((m) => m.name || t('unnamed'));
+    rotation.lastLoaded = [`#${slotIdx + 1} ${cleanName}`];
     rotation.lastGroup = selection.group || '';
   }
 
@@ -1813,13 +3420,7 @@
     if (state.isBusy || (automatic && !rotation.enabled)) return;
     state.isBusy = true;
     try {
-      const selection = selectRotationMazes();
-      rotation.statusKey = 'rotStatusUpdating';
-      rotation.statusArg = selection.group;
-      refreshAutoRotateView();
-
-      await writeRotationMazes(selection, automatic);
-
+      await replaceOneRotationMaze(automatic);
       rotation.statusKey = automatic ? 'rotStatusWaiting' : 'rotStatusLoaded';
       rotation.statusArg = null;
       if (!automatic) toast(t('rotRandomDoneToast'));
@@ -1899,6 +3500,11 @@
     const g = Math.min(255, Math.max(0, Math.round(fn((base >> 8) & 255))));
     const b = Math.min(255, Math.max(0, Math.round(fn(base & 255))));
     return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+  }
+
+  function getBaseColourCss(colourId) {
+    const base = TT_COLOURS[(colourId || 1) - 1] ?? TT_COLOURS[0];
+    return `#${base.toString(16).padStart(6, '0')}`;
   }
 
   function getFloorCss(colourId) {
@@ -2048,6 +3654,124 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  async function downloadMazePng(name, data) {
+    try {
+      const tiles = data?.tiles;
+      if (!Array.isArray(tiles) || !tiles.length || !Array.isArray(tiles[0])) {
+        throw new Error(t('errInvalidGrid'));
+      }
+      await ensureSpritesLoaded();
+
+      const cols = tiles.length;
+      const rows = tiles[0].length;
+      const isDark = state.theme === 'dark';
+
+      const maxMazeW = 1080;
+      const maxMazeH = 740;
+      const tilePx = Math.max(12, Math.min(96, Math.floor(Math.min(maxMazeW / (cols + 0.5), maxMazeH / (rows + 0.5)))));
+      const mazeW = Math.max(360, Math.round((cols + 0.5) * tilePx));
+      const mazeH = Math.max(240, Math.round((rows + 0.5) * tilePx));
+
+      const outerPad = 24;
+      const innerPad = 20;
+      const footerH = 58;
+      const cardW = Math.max(460, mazeW + innerPad * 2);
+      const cardH = mazeH + innerPad * 2 + footerH;
+      const outW = cardW + outerPad * 2;
+      const outH = cardH + outerPad * 2;
+
+      const mazeCanvas = document.createElement('canvas');
+      mazeCanvas.width = mazeW;
+      mazeCanvas.height = mazeH;
+      renderMazeToCanvas(mazeCanvas, data);
+
+      const out = document.createElement('canvas');
+      out.width = outW;
+      out.height = outH;
+      const ctx = out.getContext('2d');
+
+      ctx.fillStyle = isDark ? '#181c23' : '#e6eaef';
+      ctx.fillRect(0, 0, outW, outH);
+
+      roundRectPath(ctx, outerPad, outerPad, cardW, cardH, 16);
+      ctx.fillStyle = isDark ? '#262c36' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isDark ? '#434c5c' : '#c3c9d1';
+      ctx.stroke();
+
+      const trayX = outerPad + innerPad;
+      const trayY = outerPad + innerPad;
+      const trayW = cardW - innerPad * 2;
+      const trayH = mazeH;
+      roundRectPath(ctx, trayX, trayY, trayW, trayH, 10);
+      ctx.fillStyle = isDark ? '#323946' : '#e8edf3';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isDark ? '#485264' : '#d3dae4';
+      ctx.stroke();
+
+      const drawX = trayX + Math.round((trayW - mazeW) / 2);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.22)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 4;
+      ctx.drawImage(mazeCanvas, drawX, trayY);
+      ctx.restore();
+
+      const footY = trayY + trayH + Math.round(footerH / 2) + 2;
+      const displayName = (name || t('unnamed')).slice(0, MAX_NAME_LENGTH);
+      const tanks = Array.isArray(data.tankSpawns) ? data.tankSpawns.length : 0;
+      const crates = Array.isArray(data.crateSpawns) ? data.crateSpawns.length : 0;
+      const metaText = `${cols}×${rows}  •  ${tanks}T  •  ${crates}C  •  TankTrouble`;
+
+      ctx.fillStyle = isDark ? '#edf1f7' : '#222830';
+      ctx.font = '800 22px "Arial Rounded MT Bold", Arial, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(displayName, trayX + 4, footY, Math.max(120, trayW - 260));
+
+      ctx.fillStyle = isDark ? '#a6b0c0' : '#5a6470';
+      ctx.font = '700 15px Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(metaText, trayX + trayW - 4, footY);
+
+      const safe = (name || 'maze').replace(/[^a-z0-9_-]+/gi, '_');
+      const triggerUrl = (url, revoke) => {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `tt-maze-${safe}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+
+      if (typeof out.toBlob === 'function') {
+        out.toBlob((blob) => {
+          if (blob) triggerUrl(URL.createObjectURL(blob), true);
+          else triggerUrl(out.toDataURL('image/png'), false);
+        }, 'image/png');
+      } else {
+        triggerUrl(out.toDataURL('image/png'), false);
+      }
+      toast(t('toastPngDown'));
+    } catch (e) {
+      toast(t('toastPngFail', e.message), true);
+    }
+  }
+
   async function copyText(str, msg) {
     try {
       await navigator.clipboard.writeText(str);
@@ -2060,7 +3784,8 @@
   // --- UI ---
   let barEl, barExpBtn, barImpBtn, barLibBtn, barGrpBtn, barThemeBtn, barLangBtn;
   let backdropEl, titleEl, refreshBtn, modalThemeBtn, modalLangBtn, bodyEl, toastEl, creditPrefixEl;
-  let langMenuEl = null, langMenuAnchor = null, activeDialogCancel = null, editBannerEl = null, editBannerTimer = null;
+  let langMenuEl = null, langMenuAnchor = null, activeDialogCancel = null, activeColorClose = null, editBannerEl = null, editBannerTimer = null;
+  let editorBarEl = null, edRandomBtn = null, edMirrorLRBtn = null, edMirrorTBBtn = null, edRotateBtn = null, edColorsBtn = null, edLibBtn = null;
   let tabBtns = {};
 
   function toast(msg, isErr = false) {
@@ -2073,26 +3798,27 @@
   }
 
   function updateStaticLabels() {
-    if (barExpBtn) barExpBtn.textContent = t('barExport');
-    if (barImpBtn) barImpBtn.textContent = t('barImport');
-    if (barLibBtn) barLibBtn.textContent = t('barLibrary', loadLibrary().length);
-    if (barGrpBtn) barGrpBtn.textContent = t('barGroups', loadGroups().length);
+    setTextIfChanged(barExpBtn, t('barExport'));
+    setTextIfChanged(barImpBtn, t('barImport'));
+    setTextIfChanged(barLibBtn, t('barLibrary', loadLibrary().length));
+    setTextIfChanged(barGrpBtn, t('barGroups', loadGroups().length));
     if (barLangBtn) {
-      barLangBtn.textContent = `${t('langBtn')} ▾`;
+      setTextIfChanged(barLangBtn, `${t('langBtn')} ▾`);
       barLangBtn.title = t('langTooltip');
     }
-    if (titleEl) titleEl.textContent = t('title');
-    if (refreshBtn) refreshBtn.textContent = t('refresh');
+    setTextIfChanged(titleEl, t('title'));
+    setTextIfChanged(refreshBtn, t('refresh'));
     if (modalLangBtn) {
-      modalLangBtn.textContent = `${t('langBtn')} ▾`;
+      setTextIfChanged(modalLangBtn, `${t('langBtn')} ▾`);
       modalLangBtn.title = t('langTooltip');
     }
-    if (creditPrefixEl) creditPrefixEl.textContent = t('madeByPrefix');
-    if (tabBtns.game) tabBtns.game.textContent = t('tabGame');
-    if (tabBtns.library) tabBtns.library.textContent = t('tabLibrary');
-    if (tabBtns.groups) tabBtns.groups.textContent = t('tabGroups');
-    if (tabBtns.import) tabBtns.import.textContent = t('tabImport');
+    setTextIfChanged(creditPrefixEl, t('madeByPrefix'));
+    setTextIfChanged(tabBtns.game, t('tabGame'));
+    setTextIfChanged(tabBtns.library, t('tabLibrary'));
+    setTextIfChanged(tabBtns.groups, t('tabGroups'));
+    setTextIfChanged(tabBtns.import, t('tabImport'));
     updateEditBanner();
+    updateEditorToolbar();
   }
 
   function injectStyles() {
@@ -2191,7 +3917,9 @@
 
       /* Prevent TankTrouble's global button/input CSS from bleeding into our UI */
       #tt-maze-bar button,
+      #tt-editor-tools button,
       #tt-maze-backdrop button,
+      #tt-color-backdrop button,
       #tt-lang-menu button {
         margin: 0;
         line-height: 1.2;
@@ -2514,16 +4242,134 @@
 
       /* Brief auto-dismissing Library-Edit notice (shown once, then fades out) */
       #tt-edit-banner {
-        position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+        position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
         z-index: 99997; display: none;
-        padding: 5px 14px; border-radius: 8px;
+        padding: 4px 12px; border-radius: 7px;
         background: linear-gradient(180deg, #34b857 0%, #208c3d 100%);
         border: 2px solid #176c2e; color: #ffffff;
-        font-family: var(--tt-ui-font); font-size: 12px; font-weight: 800;
+        font-family: var(--tt-ui-font); font-size: 11.5px; font-weight: 800;
         text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
         white-space: nowrap; pointer-events: none;
         opacity: 0; transition: opacity 0.25s ease;
+      }
+
+      /* Single Ultra-Compact Top Bar inside Native Editor (replaces main bar while editing) */
+      #tt-editor-tools {
+        position: fixed; top: 4px; left: 50%; transform: translateX(-50%);
+        z-index: 99998; display: none; gap: 5px; align-items: center;
+        flex-wrap: nowrap; white-space: nowrap;
+        padding: 3px 7px; border-radius: 8px;
+        background: var(--tt-bar-bg);
+        border: 2px solid var(--tt-bar-border);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+        font-family: var(--tt-display-font);
+      }
+      #tt-editor-tools .tt-btn-sm {
+        padding: 3px 8px;
+        font-size: 11.5px;
+      }
+      .tt-color-sec-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      }
+      .tt-auto-pill {
+        display: inline-block; padding: 1px 6px; border-radius: 99px;
+        font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+        background: #208c3d; color: #ffffff; border: 1px solid #176c2e;
+      }
+
+      /* Favorites Star Toggle on Library Cards */
+      .tt-card-title-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      }
+      .tt-fav-btn {
+        flex-shrink: 0; cursor: pointer;
+        width: 26px; height: 26px; padding: 0; border-radius: 6px;
+        background: var(--tt-btn-grey-bg); border: 1.5px solid var(--tt-btn-grey-border);
+        color: var(--tt-muted); font-size: 15px; line-height: 1;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: transform 0.08s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .tt-fav-btn:hover { transform: scale(1.08); border-color: #f5a623; }
+      .tt-fav-btn.is-fav {
+        color: #f5a623;
+        border-color: #e69514;
+        background: linear-gradient(180deg, #fff9e6 0%, #fde8a6 100%);
+      }
+      html[data-tt-maze-theme='dark'] .tt-fav-btn.is-fav {
+        background: linear-gradient(180deg, #4b3d17 0%, #3a2e10 100%);
+      }
+
+      /* Auto-Rotate Tank-Count Filter */
+      .tt-rot-select {
+        padding: 4px 8px; border-radius: 6px;
+        background: var(--tt-input-bg); color: var(--tt-text);
+        border: 1.5px solid var(--tt-input-border);
+        font-size: 11.5px; font-weight: 700; font-family: var(--tt-body-font);
+        cursor: pointer;
+      }
+      .tt-rot-ready {
+        font-size: 11px; font-weight: 800; color: var(--tt-muted);
+      }
+
+      /* Color Swap Dialog */
+      #tt-color-backdrop {
+        position: fixed; inset: 0; z-index: 100032;
+        background: var(--tt-backdrop);
+        display: flex; align-items: center; justify-content: center;
+        font-family: var(--tt-body-font); color: var(--tt-text);
+      }
+      #tt-color-box {
+        width: min(520px, 94vw); max-height: 88vh; overflow-y: auto;
+        background: var(--tt-modal-bg); border: 4px solid var(--tt-modal-border);
+        border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58);
+        display: flex; flex-direction: column;
+      }
+      .tt-color-body {
+        padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+      }
+      .tt-color-preview-row {
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center;
+      }
+      .tt-swatch-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 5px;
+      }
+      .tt-swatch {
+        width: 26px; height: 26px; border-radius: 6px; cursor: pointer;
+        border: 2px solid rgba(0, 0, 0, 0.25); padding: 0;
+        transition: transform 0.08s ease;
+      }
+      .tt-swatch:hover { transform: scale(1.12); }
+      .tt-swatch.active {
+        border: 3px solid #1c72c9; box-shadow: 0 0 0 2px #ffffff inset;
+      }
+      .tt-swatch-keep {
+        width: auto; padding: 0 8px; font-size: 11px; font-weight: 800;
+        background: var(--tt-btn-grey-bg); color: var(--tt-btn-grey-text);
+        border: 2px solid var(--tt-btn-grey-border);
+      }
+      .tt-color-quick-row {
+        display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+      }
+
+      /* Bulk Import Drag-and-Drop Zone */
+      .tt-dropzone {
+        border: 2.5px dashed var(--tt-input-border); border-radius: 10px;
+        background: var(--tt-card-bg); padding: 12px 14px;
+        display: flex; flex-direction: column; align-items: center; gap: 6px;
+        text-align: center; cursor: pointer;
+        transition: border-color 0.12s ease, background 0.12s ease;
+      }
+      .tt-dropzone.is-drag {
+        border-color: #1c72c9; background: var(--tt-pick-sel-bg);
+      }
+      .tt-bulk-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 7px; max-height: 220px; overflow-y: auto; padding: 2px;
+      }
+      .tt-bulk-item {
+        display: flex; gap: 8px; align-items: center; padding: 6px;
+        background: var(--tt-card-bg); border: 1.5px solid var(--tt-card-border); border-radius: 8px;
       }
     `;
     document.head.appendChild(style);
@@ -2541,6 +4387,7 @@
   function openModal(tab) {
     state.activeTab = tab;
     state.modalOpen = true;
+    updateEditorToolbar();
     state.editingGroup = null;
     state.viewingGroupId = null;
     state.groupPickIds = [];
@@ -2568,7 +4415,7 @@
       return;
     }
 
-    langMenuEl.innerHTML = '';
+    langMenuEl.replaceChildren();
     for (const opt of LANG_OPTIONS) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2713,16 +4560,197 @@
     });
   }
 
+  function closeColorDialog() {
+    if (typeof activeColorClose === 'function') {
+      const fn = activeColorClose;
+      activeColorClose = null;
+      fn();
+    }
+  }
+
+  function openColorSwapDialog(name, initialData, onApply) {
+    closeColorDialog();
+    closeLangMenu();
+    const baseData = normalizeMazeData(initialData);
+    let workingBase = normalizeMazeData(initialData);
+    let workingData = normalizeMazeData(initialData);
+    let selFloor = null;
+    let selWall = null;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tt-color-backdrop';
+
+    const box = document.createElement('div');
+    box.id = 'tt-color-box';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+
+    const head = document.createElement('div');
+    head.className = 'tt-m-header';
+    const titleNode = document.createElement('div');
+    titleNode.className = 'tt-m-title';
+    titleNode.style.fontSize = '15px';
+    titleNode.textContent = `${t('colorsTitle')} — ${name || t('unnamed')}`;
+    const closeX = makeBtn('✕', 'red', () => cleanup());
+    closeX.classList.add('tt-m-close');
+    head.append(titleNode, closeX);
+
+    const body = document.createElement('div');
+    body.className = 'tt-color-body';
+
+    const previewRow = document.createElement('div');
+    previewRow.className = 'tt-color-preview-row';
+
+    const floorHead = document.createElement('div');
+    floorHead.className = 'tt-color-sec-head';
+    const floorLbl = document.createElement('div');
+    floorLbl.className = 'tt-muted-label';
+    floorLbl.textContent = t('colorFloorLabel');
+    const floorKeepBtn = document.createElement('button');
+    floorKeepBtn.type = 'button';
+    floorKeepBtn.className = 'tt-slot-chip active';
+    floorKeepBtn.textContent = t('colorKeep');
+    floorHead.append(floorLbl, floorKeepBtn);
+    const floorGrid = document.createElement('div');
+    floorGrid.className = 'tt-swatch-grid';
+
+    const wallHead = document.createElement('div');
+    wallHead.className = 'tt-color-sec-head';
+    const wallLbl = document.createElement('div');
+    wallLbl.className = 'tt-muted-label';
+    wallLbl.textContent = t('colorWallLabel');
+    const wallKeepBtn = document.createElement('button');
+    wallKeepBtn.type = 'button';
+    wallKeepBtn.className = 'tt-slot-chip active';
+    wallKeepBtn.textContent = t('colorKeep');
+    wallHead.append(wallLbl, wallKeepBtn);
+    const wallGrid = document.createElement('div');
+    wallGrid.className = 'tt-swatch-grid';
+
+    const refreshPreview = () => {
+      previewRow.replaceChildren(createPreviewCanvas(workingData, 240, 148));
+    };
+
+    const syncSwatchHighlights = () => {
+      floorKeepBtn.classList.toggle('active', selFloor === null);
+      wallKeepBtn.classList.toggle('active', selWall === null);
+      floorGrid.querySelectorAll('.tt-swatch').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.cid) === selFloor);
+      });
+      wallGrid.querySelectorAll('.tt-swatch').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.cid) === selWall);
+      });
+    };
+
+    const rebuildFromSelection = () => {
+      workingData = recolorMaze(workingBase, { floorId: selFloor, wallId: selWall });
+      refreshPreview();
+      syncSwatchHighlights();
+    };
+
+    floorKeepBtn.addEventListener('click', () => { selFloor = null; rebuildFromSelection(); });
+    wallKeepBtn.addEventListener('click', () => { selWall = null; rebuildFromSelection(); });
+
+    const populateSwatches = (gridEl, isFloor) => {
+      for (let id = 1; id <= TT_COLOURS.length; id++) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'tt-swatch';
+        sw.dataset.cid = String(id);
+        // Exact official TankTrouble spray-can colour (matches the 20 in-game cans 1:1)
+        sw.style.background = getBaseColourCss(id);
+        sw.title = `#${id}`;
+        sw.addEventListener('click', () => {
+          if (isFloor) selFloor = (selFloor === id ? null : id);
+          else selWall = (selWall === id ? null : id);
+          rebuildFromSelection();
+        });
+        gridEl.appendChild(sw);
+      }
+    };
+
+    populateSwatches(floorGrid, true);
+    populateSwatches(wallGrid, false);
+
+    const quickRow = document.createElement('div');
+    quickRow.className = 'tt-color-quick-row';
+    quickRow.appendChild(makeBtn(t('colorShuffleBtn'), 'blue', () => {
+      selFloor = null; selWall = null;
+      workingBase = recolorMaze(workingData, { shufflePalette: true });
+      workingData = normalizeMazeData(workingBase);
+      refreshPreview();
+      syncSwatchHighlights();
+    }, true));
+    quickRow.appendChild(makeBtn(t('colorRandomBtn'), 'grey', () => {
+      const f = 1 + Math.floor(Math.random() * TT_COLOURS.length);
+      let w = 1 + Math.floor(Math.random() * TT_COLOURS.length);
+      if (w === f) w = (w % TT_COLOURS.length) + 1;
+      selFloor = f; selWall = w;
+      rebuildFromSelection();
+    }, true));
+    quickRow.appendChild(makeBtn(t('colorSwapFWBtn'), 'grey', () => {
+      selFloor = null; selWall = null;
+      workingBase = recolorMaze(workingData, { swapFloorWall: true });
+      workingData = normalizeMazeData(workingBase);
+      refreshPreview();
+      syncSwatchHighlights();
+    }, true));
+    quickRow.appendChild(makeBtn(t('colorResetBtn'), 'grey', () => {
+      selFloor = null; selWall = null;
+      workingBase = normalizeMazeData(baseData);
+      workingData = normalizeMazeData(baseData);
+      refreshPreview();
+      syncSwatchHighlights();
+    }, true));
+
+    const actions = document.createElement('div');
+    actions.className = 'tt-dialog-actions';
+    actions.appendChild(makeBtn(t('cancelBtn'), 'grey', () => cleanup(), true));
+    actions.appendChild(makeBtn(t('colorApplyBtn'), 'green', () => {
+      const result = normalizeMazeData(workingData);
+      cleanup();
+      if (typeof onApply === 'function') onApply(result);
+    }, true));
+
+    body.append(previewRow, quickRow, floorHead, floorGrid, wallHead, wallGrid, actions);
+    box.append(head, body);
+    overlay.appendChild(box);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) cleanup();
+    });
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cleanup();
+      }
+    };
+
+    const cleanup = () => {
+      activeColorClose = null;
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+    };
+
+    activeColorClose = cleanup;
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey, true);
+    refreshPreview();
+  }
+
   function closeModal() {
     if (state.isBusy) return;
     closeLangMenu();
     closeActiveDialog();
+    closeColorDialog();
     state.modalOpen = false;
     state.editingGroup = null;
     state.viewingGroupId = null;
     state.groupPickIds = [];
     state.sessionLoadedIds.clear();
     if (backdropEl) backdropEl.style.display = 'none';
+    updateEditorToolbar();
   }
 
   function buildUI() {
@@ -2837,6 +4865,50 @@
     langMenuEl.setAttribute('role', 'menu');
     document.body.appendChild(langMenuEl);
 
+    editorBarEl = document.createElement('div');
+    editorBarEl.id = 'tt-editor-tools';
+
+    edRandomBtn = makeBtn(t('edRandom'), 'green', () => {
+      randomizeMazeInEditor();
+    }, true);
+    edMirrorLRBtn = makeBtn(t('edMirrorLR'), 'blue', () => {
+      applyTransformInEditor(mirrorMazeHorizontal, (d, doubled) =>
+        doubled
+          ? t('toastMirroredDoubledLR', `${d.tiles.length}×${d.tiles[0].length}`, d.tankSpawns.length)
+          : t('toastMirroredLR', d.tankSpawns.length)
+      );
+    }, true);
+    edMirrorTBBtn = makeBtn(t('edMirrorTB'), 'blue', () => {
+      applyTransformInEditor(mirrorMazeVertical, (d, doubled) =>
+        doubled
+          ? t('toastMirroredDoubledTB', `${d.tiles.length}×${d.tiles[0].length}`, d.tankSpawns.length)
+          : t('toastMirroredTB', d.tankSpawns.length)
+      );
+    }, true);
+    edRotateBtn = makeBtn(t('edRotate90'), 'grey', () => {
+      applyTransformInEditor(rotateMaze90CW, () => t('toastRotated90'));
+    }, true);
+    edColorsBtn = makeBtn(t('edColors'), 'green', () => {
+      const overlay = getMazeCreatorOverlay();
+      if (!overlay || !overlay.showing || !overlay.model?.toData) {
+        toast(t('errEditorUnavailable'), true);
+        return;
+      }
+      const curData = overlay.model.toData();
+      if (!hasAnyMazeTile(curData)) {
+        toast(t('errEmptyTransform'), true);
+        return;
+      }
+      const curName = (overlay.nameInput?.val?.() || state.activeEditorMazeMeta?.name || t('unnamed'));
+      openColorSwapDialog(curName, curData, (nextData) => {
+        applyTransformInEditor(() => nextData, () => t('toastColorsApplied'));
+      });
+    }, true);
+    edLibBtn = makeBtn(t('edLibraryBtn'), 'grey', () => openModal('library'), true);
+
+    editorBarEl.append(edRandomBtn, edMirrorLRBtn, edMirrorTBBtn, edRotateBtn, edColorsBtn, edLibBtn);
+    document.body.appendChild(editorBarEl);
+
     editBannerEl = document.createElement('div');
     editBannerEl.id = 'tt-edit-banner';
     document.body.appendChild(editBannerEl);
@@ -2848,9 +4920,26 @@
     applyTheme();
     updateStaticLabels();
 
-    const obs = new MutationObserver(() => syncVisibility());
+    let syncTimer = null;
+    const scheduleSync = () => {
+      if (syncTimer !== null) return;
+      syncTimer = setTimeout(() => {
+        syncTimer = null;
+        syncVisibility();
+      }, 100);
+    };
+
+    const obs = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        const tgt = mutations[i].target;
+        const el = tgt && tgt.nodeType === 1 ? tgt : tgt?.parentElement;
+        if (el && isInsideIgnoredArea(el)) continue;
+        scheduleSync();
+        return;
+      }
+    });
     obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-    setInterval(syncVisibility, 400);
+    setInterval(syncVisibility, 500);
 
     document.addEventListener('click', (e) => {
       if (!langMenuAnchor) return;
@@ -2875,7 +4964,7 @@
       btn.classList.toggle('active', k === state.activeTab);
     });
     const prevScroll = bodyEl.scrollTop;
-    bodyEl.innerHTML = '';
+    bodyEl.replaceChildren();
 
     if (state.activeTab === 'game') renderGameTab();
     else if (state.activeTab === 'library') renderLibraryTab();
@@ -2981,6 +5070,10 @@
         toast(t('toastJsonDown'));
       }, true));
 
+      actions.appendChild(makeBtn(t('pngShort'), 'grey', () => {
+        downloadMazePng(m.name || 'maze', m.data);
+      }, true));
+
       actions.appendChild(makeBtn(t('saveToLib'), 'grey', () => {
         const added = addToLibraryUnique(m.name || 'Untitled', m.data);
         toast(added ? t('toastSavedLib', displayName) : t('toastAlreadyLib', displayName));
@@ -2993,13 +5086,20 @@
   }
 
   function getFilteredLibrary(lib, groups) {
-    const group = groups.find((g) => g.id === state.libraryGroup);
-    const items = group ? lib.filter((item) => (group.mazeIds || []).includes(item.id)) : [...lib];
-    return items.sort(
-      state.librarySort === 'name'
-        ? (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
-        : (a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0)
-    );
+    let items;
+    if (state.libraryGroup === '__FAV__') {
+      items = lib.filter((item) => !!item.favorite);
+    } else {
+      const group = groups.find((g) => g.id === state.libraryGroup);
+      items = group ? lib.filter((item) => (group.mazeIds || []).includes(item.id)) : [...lib];
+    }
+    return items.sort((a, b) => {
+      const favDiff = (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+      if (favDiff !== 0) return favDiff;
+      return state.librarySort === 'name'
+        ? (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
+        : (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0);
+    });
   }
 
   function renderLibraryTab() {
@@ -3007,8 +5107,8 @@
     const groups = loadGroups();
     const canAppend = hasFreeSlot();
 
-    // Round Auto-Rotate pinned at the top of My Library when groups exist
-    if (groups.length) {
+    // Round Auto-Rotate pinned at the top of My Library whenever library has mazes
+    if (lib.length) {
       bodyEl.appendChild(renderAutoRotateCard(groups, lib));
     }
 
@@ -3053,6 +5153,11 @@
     slotStrip.appendChild(makeBtn(t('newMazeBtn'), 'green', () => {
       if (state.isBusy) return;
       createNewLibraryMazeInEditor();
+    }, true));
+
+    slotStrip.appendChild(makeBtn(t('randomMazeBtn'), 'blue', () => {
+      if (state.isBusy) return;
+      createRandomLibraryMazeInEditor();
     }, true));
 
     slotStrip.appendChild(makeBtn(t('exportAll'), 'grey', () => {
@@ -3155,13 +5260,18 @@
     allOpt.value = '';
     allOpt.textContent = t('allGroupsOpt');
     grpSel.appendChild(allOpt);
+    const favCount = lib.filter((m) => !!m.favorite).length;
+    const favOpt = document.createElement('option');
+    favOpt.value = '__FAV__';
+    favOpt.textContent = t('favOnlyOpt', favCount);
+    grpSel.appendChild(favOpt);
     groups.forEach((g) => {
       const opt = document.createElement('option');
       opt.value = g.id;
       opt.textContent = g.name || t('unnamed');
       grpSel.appendChild(opt);
     });
-    if (!groups.some((g) => g.id === state.libraryGroup)) state.libraryGroup = '';
+    if (state.libraryGroup !== '__FAV__' && !groups.some((g) => g.id === state.libraryGroup)) state.libraryGroup = '';
     grpSel.value = state.libraryGroup;
     grpSel.addEventListener('change', () => {
       state.libraryGroup = grpSel.value;
@@ -3206,9 +5316,25 @@
       const displayName = item.name || t('unnamed');
       cardRefs.push({ card, name: displayName });
 
+      const titleRow = document.createElement('div');
+      titleRow.className = 'tt-card-title-row';
       const nameEl = document.createElement('div');
       nameEl.className = 'tt-m-name';
       nameEl.textContent = displayName;
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'tt-fav-btn' + (item.favorite ? ' is-fav' : '');
+      favBtn.textContent = item.favorite ? '★' : '☆';
+      favBtn.title = item.favorite ? t('favTooltipRemove') : t('favTooltipAdd');
+      favBtn.addEventListener('click', () => {
+        const cur = loadLibrary();
+        const found = cur.find((m) => m.id === item.id);
+        if (!found) return;
+        found.favorite = !found.favorite;
+        saveLibrary(cur);
+        renderBody();
+      });
+      titleRow.append(nameEl, favBtn);
 
       const dims = item.data?.tiles ? `${item.data.tiles.length}×${item.data.tiles[0]?.length || 0}` : '?';
       const meta = document.createElement('div');
@@ -3265,9 +5391,44 @@
         toast(t('toastJsonDown'));
       }, true));
 
+      actions.appendChild(makeBtn(t('pngShort'), 'grey', () => {
+        downloadMazePng(item.name || 'maze', item.data);
+      }, true));
+
       actions.appendChild(makeBtn(t('editBtn'), 'grey', () => {
         if (state.isBusy) return;
         openLibraryMazeInEditor(item);
+      }, true));
+
+      actions.appendChild(makeBtn(t('duplicateBtn'), 'grey', () => {
+        const cur = loadLibrary();
+        const dupName = buildDuplicateName(item.name || 'Untitled', cur.map((m) => m.name));
+        const newId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const dupItem = {
+          id: newId,
+          name: dupName,
+          savedAt: new Date().toISOString(),
+          favorite: false,
+          data: JSON.parse(JSON.stringify(item.data)),
+        };
+        const idx = cur.findIndex((m) => m.id === item.id);
+        if (idx >= 0) cur.splice(idx + 1, 0, dupItem);
+        else cur.unshift(dupItem);
+        saveLibrary(cur);
+        renderBody();
+        toast(t('toastDuplicated', dupName));
+      }, true));
+
+      actions.appendChild(makeBtn(t('colorsBtn'), 'grey', () => {
+        openColorSwapDialog(displayName, item.data, (nextData) => {
+          const cur = loadLibrary();
+          const found = cur.find((m) => m.id === item.id);
+          if (!found) return;
+          found.data = nextData;
+          saveLibrary(cur);
+          renderBody();
+          toast(t('toastColorsUpdated', displayName));
+        });
       }, true));
 
       actions.appendChild(makeBtn(t('renameBtn'), 'grey', async () => {
@@ -3304,7 +5465,7 @@
         toast(t('toastDeleted'));
       }, true));
 
-      info.append(nameEl, meta, actions);
+      info.append(titleRow, meta, actions);
       card.appendChild(info);
       bodyEl.appendChild(card);
     });
@@ -3690,15 +5851,42 @@
     poolLbl.textContent = t('rotPoolLabel');
     poolRow.appendChild(poolLbl);
 
+    const activeGroupIds = rotationSettings.groupIds.filter((id) => groups.some((g) => g.id === id));
+    const useAllLib = activeGroupIds.length === 0;
+
+    const allLbl = document.createElement('label');
+    allLbl.className = 'tt-rot-check';
+    const allCb = document.createElement('input');
+    allCb.type = 'checkbox';
+    allCb.checked = useAllLib;
+    allCb.disabled = rotation.enabled || state.isBusy;
+    allCb.addEventListener('change', () => {
+      if (allCb.checked) {
+        rotationSettings.groupIds = [];
+        saveRotationSettings();
+        renderBody();
+      } else if (groups.length) {
+        rotationSettings.groupIds = [groups[0].id];
+        saveRotationSettings();
+        renderBody();
+      } else {
+        allCb.checked = true;
+      }
+    });
+    const allTxt = document.createElement('span');
+    allTxt.textContent = `${t('rotAllLibrary')} (${lib.length})`;
+    allLbl.append(allCb, allTxt);
+    poolRow.appendChild(allLbl);
+
     for (const grp of groups) {
       const lbl = document.createElement('label');
       lbl.className = 'tt-rot-check';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = rotationSettings.groupIds.includes(grp.id);
+      cb.checked = activeGroupIds.includes(grp.id);
       cb.disabled = rotation.enabled || state.isBusy;
       cb.addEventListener('change', () => {
-        const set = new Set(rotationSettings.groupIds);
+        const set = new Set(activeGroupIds);
         if (cb.checked) set.add(grp.id);
         else set.delete(grp.id);
         rotationSettings.groupIds = [...set];
@@ -3710,6 +5898,34 @@
       lbl.append(cb, txt);
       poolRow.appendChild(lbl);
     }
+
+    const tankSel = document.createElement('select');
+    tankSel.className = 'tt-rot-select';
+    tankSel.disabled = rotation.enabled || state.isBusy;
+    [
+      ['any', t('rotTankAny')],
+      ['2-4', t('rotTank2to4')],
+      ['4+', t('rotTank4plus')],
+      ['6+', t('rotTank6plus')],
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      tankSel.appendChild(opt);
+    });
+    tankSel.value = rotationSettings.tankFilter || 'any';
+    tankSel.addEventListener('change', () => {
+      rotationSettings.tankFilter = tankSel.value;
+      saveRotationSettings();
+      renderBody();
+    });
+    poolRow.appendChild(tankSel);
+
+    const readyCount = getRotationPool().unique.size;
+    const readySpan = document.createElement('span');
+    readySpan.className = 'tt-rot-ready';
+    readySpan.textContent = `• ${t('rotPoolReady', readyCount)}`;
+    poolRow.appendChild(readySpan);
 
     const status = document.createElement('div');
     status.className = 'tt-rot-status';
@@ -3741,6 +5957,12 @@
     leftBtns.appendChild(makeBtn(t('newGroupBtn'), 'blue', () => {
       state.editingGroup = { id: null, name: '', mazeIds: [] };
       renderBody();
+    }, true));
+    leftBtns.appendChild(makeBtn(t('autoGroupsBtn'), 'green', () => {
+      if (state.isBusy) return;
+      const { created, synced } = createOrSyncAutoGroups();
+      renderBody();
+      toast(t('toastAutoGroupsReady', created, synced));
     }, true));
     leftBtns.appendChild(makeBtn(t('saveCurrentGroupBtn'), 'grey', startSaveCurrentAsGroup, true));
 
@@ -3779,6 +6001,12 @@
       badge.className = 'tt-m-badge' + (resolved.length === 0 ? ' tt-m-badge-empty' : '');
       badge.textContent = t('groupMapsCount', resolved.length);
       titleWrap.append(nameEl, badge);
+      if (grp.autoKey) {
+        const autoPill = document.createElement('span');
+        autoPill.className = 'tt-auto-pill';
+        autoPill.textContent = t('autoBadge');
+        titleWrap.appendChild(autoPill);
+      }
 
       const actions = document.createElement('div');
       actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
@@ -3901,24 +6129,32 @@
   }
 
   function renderImportTab() {
-    const topRow = document.createElement('div');
-    topRow.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
-    topRow.appendChild(makeBtn(t('chooseFile'), 'grey', () => {
-      const inp = document.createElement('input');
-      inp.type = 'file';
-      inp.accept = '.json,.txt,application/json,text/plain';
-      inp.onchange = async () => {
-        if (!inp.files[0]) return;
-        ta.value = await inp.files[0].text();
-        tryPreview();
-      };
-      inp.click();
-    }, true));
+    const dropzone = document.createElement('div');
+    dropzone.className = 'tt-dropzone';
 
-    const hint = document.createElement('span');
-    hint.className = 'tt-muted-label';
-    hint.textContent = t('pasteHint');
-    topRow.appendChild(hint);
+    const dzTitle = document.createElement('div');
+    dzTitle.className = 'tt-m-name';
+    dzTitle.style.fontSize = '13.5px';
+    dzTitle.textContent = t('dropzoneTitle');
+
+    const dzSub = document.createElement('div');
+    dzSub.className = 'tt-muted-label';
+    dzSub.style.fontSize = '11.5px';
+    dzSub.textContent = t('dropzoneSub');
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.multiple = true;
+    fileInput.accept = '.json,.txt,application/json,text/plain';
+    fileInput.style.display = 'none';
+
+    const pickBtn = makeBtn(t('chooseFile'), 'grey', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    }, true);
+
+    dropzone.append(dzTitle, dzSub, pickBtn, fileInput);
+    dropzone.addEventListener('click', () => fileInput.click());
 
     const ta = document.createElement('textarea');
     ta.className = 'tt-m-textarea';
@@ -3930,6 +6166,9 @@
     const previewBox = document.createElement('div');
     previewBox.className = 'tt-m-card';
     previewBox.style.display = 'none';
+
+    const singleWrap = document.createElement('div');
+    singleWrap.style.cssText = 'display:flex;flex-direction:column;gap:9px;';
 
     const nameInput = document.createElement('input');
     nameInput.className = 'tt-m-input';
@@ -3957,42 +6196,15 @@
     libOpt.value = '__LIB__';
     libOpt.textContent = t('saveLibOnly');
     targetSelect.appendChild(libOpt);
-
     targetSelect.value = getDefaultTargetValue();
-
-    function tryPreview() {
-      errText.style.display = 'none';
-      previewBox.style.display = 'none';
-      state.pendingImport = null;
-      if (!ta.value.trim()) return;
-      try {
-        const parsed = parseMazeInput(ta.value);
-        state.pendingImport = parsed;
-        nameInput.value = parsed.name.slice(0, MAX_NAME_LENGTH);
-        previewBox.innerHTML = '';
-        previewBox.appendChild(createPreviewCanvas(parsed.data, 172, 108));
-        const txt = document.createElement('div');
-        txt.className = 'tt-preview-text';
-        txt.textContent = t(
-          'readyPreview',
-          parsed.data.tiles.length,
-          parsed.data.tiles[0].length,
-          parsed.data.tankSpawns.length,
-          parsed.data.crateSpawns.length
-        );
-        previewBox.appendChild(txt);
-        previewBox.style.display = 'flex';
-      } catch (e) {
-        errText.textContent = e.message;
-        errText.style.display = 'block';
-      }
-    }
-
-    ta.addEventListener('input', tryPreview);
 
     const importBtn = makeBtn(t('importBtn'), 'blue', async () => {
       if (!state.pendingImport) {
-        tryPreview();
+        tryPreviewFromText();
+        if (state.pendingBulkImport && state.pendingBulkImport.items.length > 1) {
+          doBulkImport();
+          return;
+        }
         if (!state.pendingImport) return;
       }
       const finalName = (nameInput.value.trim() || state.pendingImport.name || 'Imported').slice(0, MAX_NAME_LENGTH);
@@ -4023,7 +6235,222 @@
       }
     });
 
-    bodyEl.append(topRow, ta, errText, previewBox, nameInput, targetSelect, importBtn);
+    singleWrap.append(nameInput, targetSelect, importBtn);
+
+    const bulkWrap = document.createElement('div');
+    bulkWrap.style.cssText = 'display:none;flex-direction:column;gap:9px;';
+
+    const bulkSummaryEl = document.createElement('div');
+    bulkSummaryEl.className = 'tt-muted-label';
+
+    const bulkGrid = document.createElement('div');
+    bulkGrid.className = 'tt-bulk-grid';
+
+    const bulkTargetSel = document.createElement('select');
+    bulkTargetSel.className = 'tt-m-select';
+    [
+      ['__LIB__', t('bulkSaveLib')],
+      ['__LIB_GROUP__', t('bulkSaveLibAndGroup')],
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      bulkTargetSel.appendChild(opt);
+    });
+
+    const bulkGroupInput = document.createElement('input');
+    bulkGroupInput.className = 'tt-m-input';
+    bulkGroupInput.placeholder = t('bulkGroupPlaceholder');
+    bulkGroupInput.maxLength = 32;
+    bulkGroupInput.style.display = 'none';
+
+    bulkTargetSel.addEventListener('change', () => {
+      bulkGroupInput.style.display = bulkTargetSel.value === '__LIB_GROUP__' ? 'block' : 'none';
+    });
+
+    const bulkImportBtn = makeBtn(t('bulkImportBtn', 0), 'green', () => doBulkImport());
+
+    function doBulkImport() {
+      const bulk = state.pendingBulkImport;
+      if (!bulk || !bulk.items.length) return;
+      let addedCount = 0;
+      const importedIds = [];
+      for (const m of bulk.items) {
+        const res = ensureInLibrary(m.name || 'Imported', m.data);
+        if (res.added) addedCount++;
+        importedIds.push(res.id);
+      }
+      const uniqueIds = [...new Set(importedIds)];
+
+      if (bulkTargetSel.value === '__LIB_GROUP__') {
+        const grpName = (bulkGroupInput.value.trim() || t('bulkDefaultGroupName', uniqueIds.length)).slice(0, 32);
+        const groups = loadGroups();
+        groups.unshift({
+          id: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: grpName,
+          mazeIds: uniqueIds,
+          updatedAt: new Date().toISOString(),
+        });
+        saveGroups(groups);
+        state.pendingBulkImport = null;
+        toast(t('toastBulkImported', addedCount, bulk.items.length, grpName));
+        state.activeTab = 'groups';
+        renderBody();
+      } else {
+        state.pendingBulkImport = null;
+        toast(t('toastBulkImported', addedCount, bulk.items.length, null));
+        state.activeTab = 'library';
+        renderBody();
+      }
+    }
+
+    bulkWrap.append(bulkSummaryEl, bulkGrid, bulkTargetSel, bulkGroupInput, bulkImportBtn);
+
+    function showParsedResults(items, skipped) {
+      errText.style.display = 'none';
+      previewBox.style.display = 'none';
+      previewBox.replaceChildren();
+      bulkGrid.replaceChildren();
+      state.pendingImport = null;
+      state.pendingBulkImport = null;
+
+      if (!items.length) {
+        singleWrap.style.display = 'flex';
+        bulkWrap.style.display = 'none';
+        if (skipped > 0) {
+          errText.textContent = t('errInvalidData');
+          errText.style.display = 'block';
+        }
+        return;
+      }
+
+      if (items.length === 1) {
+        const parsed = items[0];
+        state.pendingImport = parsed;
+        nameInput.value = parsed.name.slice(0, MAX_NAME_LENGTH);
+        previewBox.appendChild(createPreviewCanvas(parsed.data, 172, 108));
+        const txt = document.createElement('div');
+        txt.className = 'tt-preview-text';
+        txt.textContent = t(
+          'readyPreview',
+          parsed.data.tiles.length,
+          parsed.data.tiles[0].length,
+          parsed.data.tankSpawns.length,
+          parsed.data.crateSpawns.length
+        );
+        previewBox.appendChild(txt);
+        previewBox.style.display = 'flex';
+        singleWrap.style.display = 'flex';
+        bulkWrap.style.display = 'none';
+        return;
+      }
+
+      state.pendingBulkImport = { items, skipped };
+      bulkSummaryEl.textContent = t('bulkSummary', items.length, skipped);
+      bulkGroupInput.value = t('bulkDefaultGroupName', items.length);
+      bulkImportBtn.textContent = t('bulkImportBtn', items.length);
+
+      const renderLimit = Math.min(items.length, 40);
+      for (let i = 0; i < renderLimit; i++) {
+        const m = items[i];
+        const card = document.createElement('div');
+        card.className = 'tt-bulk-item';
+        card.appendChild(createPreviewCanvas(m.data, 58, 38));
+        const info = document.createElement('div');
+        info.className = 'tt-m-info';
+        const nm = document.createElement('div');
+        nm.className = 'tt-m-name';
+        nm.style.fontSize = '12px';
+        nm.textContent = m.name || t('unnamed');
+        const mt = document.createElement('div');
+        mt.className = 'tt-m-meta';
+        mt.style.fontSize = '10.5px';
+        const dims = `${m.data.tiles.length}×${m.data.tiles[0].length}`;
+        mt.textContent = `${dims} • ${m.data.tankSpawns.length}T • ${m.data.crateSpawns.length}C`;
+        info.append(nm, mt);
+        card.appendChild(info);
+        bulkGrid.appendChild(card);
+      }
+      if (items.length > renderLimit) {
+        const more = document.createElement('div');
+        more.className = 'tt-m-more-pill';
+        more.textContent = t('groupMoreBadge', items.length - renderLimit);
+        bulkGrid.appendChild(more);
+      }
+
+      singleWrap.style.display = 'none';
+      bulkWrap.style.display = 'flex';
+    }
+
+    function tryPreviewFromText() {
+      const val = ta.value.trim();
+      if (!val) {
+        showParsedResults([], 0);
+        return;
+      }
+      const res = parseBulkMazeInput(val);
+      showParsedResults(res.items, res.skipped);
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const allItems = [];
+      let totalSkipped = 0;
+      const singleTexts = [];
+      for (const f of files) {
+        try {
+          const text = await f.text();
+          singleTexts.push(text);
+          const fallbackName = f.name.replace(/\.(json|txt)$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, MAX_NAME_LENGTH) || 'Imported Maze';
+          const res = parseBulkMazeInput(text, fallbackName);
+          allItems.push(...res.items);
+          totalSkipped += res.skipped;
+        } catch (_) {
+          totalSkipped++;
+        }
+      }
+      if (files.length === 1 && allItems.length === 1) {
+        ta.value = singleTexts[0];
+      } else {
+        ta.value = '';
+      }
+      showParsedResults(allItems, totalSkipped);
+    }
+
+    fileInput.addEventListener('change', () => {
+      handleFiles(fileInput.files);
+      fileInput.value = '';
+    });
+
+    const wireDropTarget = (el) => {
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+      el.addEventListener('dragleave', () => {
+        dropzone.classList.remove('is-drag');
+      });
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-drag');
+        if (e.dataTransfer?.files?.length) {
+          handleFiles(e.dataTransfer.files);
+        } else {
+          const droppedText = e.dataTransfer?.getData('text/plain');
+          if (droppedText) {
+            ta.value = droppedText;
+            tryPreviewFromText();
+          }
+        }
+      });
+    };
+
+    wireDropTarget(dropzone);
+    wireDropTarget(ta);
+    ta.addEventListener('input', tryPreviewFromText);
+
+    bodyEl.append(dropzone, ta, errText, previewBox, singleWrap, bulkWrap);
   }
 
   function init() {
